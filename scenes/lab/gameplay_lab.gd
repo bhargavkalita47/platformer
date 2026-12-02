@@ -114,7 +114,7 @@ func _build_ui() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var title := Label.new()
 	title.position = Vector2(18, 14)
-	title.text = "GAMEPLAY LAB / 07 — AUTOMATIC WALL RUN"
+	title.text = "GAMEPLAY LAB / 08 — MOMENTUM JUMPS"
 	title.add_theme_font_size_override("font_size", 20)
 	root.add_child(title)
 	var help := Label.new()
@@ -133,7 +133,7 @@ func _build_ui() -> void:
 	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	panel.offset_left = -254
 	panel.offset_right = -12
-	panel.offset_top = 100
+	panel.offset_top = 88
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.08, 0.12, 0.15, 0.94)
 	style.content_margin_left = 12
@@ -150,7 +150,8 @@ func _build_ui() -> void:
 	_add_slider(list, "max_speed", "Run speed", 120, 850, 5)
 	_add_slider(list, "acceleration", "Acceleration", 400, 20000, 100)
 	_add_slider(list, "braking", "Ground braking", 400, 24000, 100)
-	_add_slider(list, "jump_speed", "Jump strength", 250, 1400, 5)
+	_add_slider(list, "jump_speed", "Base jump strength", 250, 1400, 5)
+	_add_slider(list, "jump_momentum_bonus", "Jump speed bonus", 0, 0.4, 0.01)
 	_add_slider(list, "gravity", "Gravity", 500, 3500, 25)
 	_add_slider(list, "fall_multiplier", "Fall gravity", 1, 2.5, 0.05)
 	_add_slider(list, "coyote_time", "Coyote time (s)", 0, 0.25, 0.01)

@@ -31,3 +31,7 @@ Jump speed 1000 with unchanged gravity. Space jumps or wall-kicks; W/Up is now d
 ## Iteration 07 — contextual wall traversal
 
 Jump speed 880 (between 760 and 1000), unchanged gravity. Restore Space/W/Up as the same jump action. No separate climb action. Airborne directional input into a wall automatically runs upward for the existing 380 ms budget, with upward speed scaled by incoming horizontal momentum (470–690 px/s). Neutral input does not initiate a climb, moving away disengages, and S/Down overrides climbing and sliding. Fresh jump inputs still wall-kick and preserve horizontal momentum; manual timed bunny hops remain unchanged. Ground movement alone does not initiate a climb. G/T/R/Tab diagnostics remain available.
+
+## Iteration 08 — fixed-input momentum-scaled jumps
+
+Base launch strength 800, with a linear bonus of up to 20% at the existing maximum chained horizontal speed (810 by default). A normal full-speed run launches at about 907, capped momentum at 960, and a stationary jump at 800. The speed sample is taken at takeoff, including a successful bunny-hop boost; wall kicks use their launch horizontal speed with the existing 0.96 multiplier. Removed hold-dependent launch strength and release-dependent jump cutting. A short press and a held press at the same takeoff speed now produce the same arc (absent wall interaction or fast-fall). Fresh presses and one-use jump buffer, manual timing, gravity, and contextual wall traversal are preserved. Added a live tuning slider for the bonus.

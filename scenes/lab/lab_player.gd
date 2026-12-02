@@ -3,7 +3,8 @@ extends CharacterBody2D
 @export var max_speed: float = 540.0
 @export var acceleration: float = 4200.0
 @export var braking: float = 2800.0
-@export var jump_speed: float = 880.0
+@export var jump_speed: float = 800.0
+@export var jump_momentum_bonus: float = 0.20
 @export var gravity: float = 2100.0
 @export var fall_multiplier: float = 1.55
 @export var coyote_time: float = 0.10
@@ -85,7 +86,6 @@ func _physics_process(delta: float) -> void:
 	landing_elapsed += delta
 	jump_press_age += delta
 	var jump_pressed := Input.is_action_just_pressed("lab_jump")
-	var jump_held := Input.is_action_pressed("lab_jump")
 	if jump_pressed:
 		buffer_left = jump_buffer
 		jump_press_age = 0.0
@@ -157,15 +157,13 @@ func _physics_process(delta: float) -> void:
 				hop_feedback = "NORMAL JUMP"
 			if absf(velocity.x) > max_speed:
 				velocity.x = signf(velocity.x) * max_speed
-		velocity.y = -jump_speed if jump_held else -jump_speed * 0.42
+		velocity.y = -_jump_launch_speed(absf(velocity.x))
 		coyote_left = 0.0
 		buffer_left = 0.0
 		landing_window = 0.0
 		landing_elapsed = 10.0
 		air_time = 0.0
 		jumps += 1
-	if Input.is_action_just_released("lab_jump") and wall_lock_left <= 0.0 and velocity.y < -jump_speed * 0.42:
-		velocity.y = -jump_speed * 0.42
 	var incoming_x := velocity.x
 	move_and_slide()
 	if not is_on_floor() and is_on_wall() and wall_lock_left <= 0.0:
@@ -209,11 +207,16 @@ func _remember_wall(side: int, approach_speed: float) -> void:
 	last_wall_side = side
 	wall_grace_left = WALL_GRACE
 
+func _jump_launch_speed(horizontal_speed: float) -> float:
+	# Sample momentum only at takeoff. Holding/releasing jump never alters the arc.
+	var speed_ratio := clampf(horizontal_speed / max_speed, 0.0, BOOST_LIMIT_RATIO)
+	return jump_speed * (1.0 + jump_momentum_bonus * speed_ratio / BOOST_LIMIT_RATIO)
+
 func _wall_kick() -> void:
 	var away := -float(last_wall_side)
 	var launch_speed := clampf(maxf(max_speed * 1.12, maxf(wall_approach_speed, absf(velocity.x))), max_speed, max_speed * BOOST_LIMIT_RATIO)
 	velocity.x = away * launch_speed
-	velocity.y = -jump_speed * 0.96
+	velocity.y = -_jump_launch_speed(launch_speed) * 0.96
 	facing = away
 	wall_lock_left = WALL_KICK_LOCK
 	wall_grace_left = 0.0
