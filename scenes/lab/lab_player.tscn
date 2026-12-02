@@ -15,8 +15,8 @@ shape = SubResource("Rectangle_player")
 [node name="Camera2D" type="Camera2D" parent="."]
 position = Vector2(0, -95)
 limit_left = 0
-limit_top = -40
-limit_right = 6800
+limit_top = -1100
+limit_right = 7800
 limit_bottom = 590
 position_smoothing_enabled = true
 position_smoothing_speed = 13.0

@@ -23,3 +23,7 @@ Jump speed 760 (previously 570) with unchanged gravity. Holding jump automatical
 ## Iteration 05 — manual timing-based bunny hops
 
 Replaces auto-hop: holding jump does not cause a repeat. Every jump requires a new press; the ordinary one-use jump buffer still works. A landing hop grants the existing 85 px/s boost only if the fresh input occurred 50 ms before to 67 ms after landing (approximately 3–4 physics ticks each side at 60 Hz), same direction held and speed at least 70% of run speed. Early buffered normal jumps and late jumps grant no boost and reset the chain; excess ground speed decays faster outside the landing window. HUD reports timing or miss reason. Higher jump, fast-fall, camera, speed cap and runway are unchanged. This is a 2D adaptation, not an exact recreation of any FPS movement engine.
+
+## Iteration 06 — vertical flow
+
+Jump speed 1000 with unchanged gravity. Space jumps or wall-kicks; W/Up is now dedicated to climbing. Press toward a wall or stay neutral to slide; hold W/Up to climb briefly (380 ms of powered ascent, renewed by reaching the opposite wall or ground). Space on/near a wall kicks away with a strong upward launch, preserves incoming horizontal speed within the existing cap, and briefly protects the launch from opposing input. A new press is required for each kick. No automatic hopping. G teleports to a 230 px-wide, 1160+ px-tall wall shaft; T still opens the runway. The lab geometry and climb limits remain experimental; no health cost or narrative systems yet.

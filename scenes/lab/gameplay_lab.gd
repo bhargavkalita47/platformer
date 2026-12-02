@@ -1,7 +1,7 @@
 extends Node2D
 
 const PlayerScene = preload("res://scenes/lab/lab_player.tscn")
-const WORLD_WIDTH = 6800
+const WORLD_WIDTH = 7800
 const FLOOR_Y = 460
 var player
 var telemetry: Label
@@ -12,7 +12,9 @@ var defaults: Dictionary = {}
 func _enter_tree() -> void:
 	_bind_action("lab_left", [KEY_A, KEY_LEFT])
 	_bind_action("lab_right", [KEY_D, KEY_RIGHT])
-	_bind_action("lab_jump", [KEY_SPACE, KEY_W, KEY_UP])
+	_bind_action("lab_jump", [KEY_SPACE])
+	_bind_action("lab_climb", [KEY_W, KEY_UP])
+	_bind_action("lab_shaft", [KEY_G])
 	_bind_action("lab_down", [KEY_S, KEY_DOWN])
 	_bind_action("lab_reset", [KEY_R])
 	_bind_action("lab_runway", [KEY_T])
@@ -40,7 +42,7 @@ func _build_world() -> void:
 	_platform(Rect2(0, 460, 780, 90))
 	_platform(Rect2(865, 460, 390, 90))
 	_platform(Rect2(1360, 460, 300, 90))
-	_platform(Rect2(1785, 460, 5015, 90))
+	_platform(Rect2(1785, 460, 6015, 90))
 	_platform(Rect2(315, 390, 100, 18))
 	_platform(Rect2(465, 335, 100, 18))
 	_platform(Rect2(615, 280, 100, 18))
@@ -51,7 +53,16 @@ func _build_world() -> void:
 	_platform(Rect2(2140, 290, 100, 18))
 	_platform(Rect2(2290, 235, 160, 18))
 	_platform(Rect2(-30, -40, 30, 590))
-	_platform(Rect2(6800, -40, 30, 590))
+	_platform(Rect2(7800, -1100, 30, 1650))
+	# A separate vertical station, with 230 px between the climbable inner faces.
+	_platform(Rect2(6980, -700, 70, 1160))
+	_platform(Rect2(7280, -850, 70, 1310))
+	_platform(Rect2(6780, -700, 200, 20))
+	_platform(Rect2(7350, -850, 240, 20))
+	_world_label("09 / WALL SHAFT", Vector2(7070, 405))
+	_world_label("W / UP CLIMB", Vector2(7070, 370))
+	_world_label("SPACE TO KICK", Vector2(7070, 345))
+	_world_label("SUMMIT", Vector2(7380, -900))
 	_world_label("01 / MOVEMENT", Vector2(72, 405))
 	_world_label("02 / JUMP HEIGHT", Vector2(310, 245))
 	_world_label("03 / GAP 85", Vector2(790, 415))
@@ -91,8 +102,8 @@ func _world_label(value: String, at: Vector2) -> void:
 
 func _draw() -> void:
 	for x in range(0, WORLD_WIDTH, 40):
-		draw_line(Vector2(x, -40), Vector2(x, 590), Color(0.35, 0.5, 0.55, 0.10))
-	for y in range(-40, 590, 40):
+		draw_line(Vector2(x, -1100), Vector2(x, 590), Color(0.35, 0.5, 0.55, 0.10))
+	for y in range(-1100, 590, 40):
 		draw_line(Vector2(0, y), Vector2(WORLD_WIDTH, y), Color(0.35, 0.5, 0.55, 0.10))
 
 func _build_ui() -> void:
@@ -104,12 +115,12 @@ func _build_ui() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var title := Label.new()
 	title.position = Vector2(18, 14)
-	title.text = "GAMEPLAY LAB / 05 — TIMED HOPS"
+	title.text = "GAMEPLAY LAB / 06 — VERTICAL FLOW"
 	title.add_theme_font_size_override("font_size", 20)
 	root.add_child(title)
 	var help := Label.new()
 	help.position = Vector2(18, 42)
-	help.text = "A/D move · Re-press Space on landing · S fast-fall · R reset · T runway · Tab tuning"
+	help.text = "A/D move · Space jump/kick · W climb · S fast-fall · G shaft · T runway · R reset · Tab"
 	help.add_theme_font_size_override("font_size", 13)
 	help.add_theme_color_override("font_color", Color("#a6bac2"))
 	root.add_child(help)
@@ -140,7 +151,7 @@ func _build_ui() -> void:
 	_add_slider(list, "max_speed", "Run speed", 120, 850, 5)
 	_add_slider(list, "acceleration", "Acceleration", 400, 20000, 100)
 	_add_slider(list, "braking", "Ground braking", 400, 24000, 100)
-	_add_slider(list, "jump_speed", "Jump strength", 250, 1100, 5)
+	_add_slider(list, "jump_speed", "Jump strength", 250, 1400, 5)
 	_add_slider(list, "gravity", "Gravity", 500, 3500, 25)
 	_add_slider(list, "fall_multiplier", "Fall gravity", 1, 2.5, 0.05)
 	_add_slider(list, "coyote_time", "Coyote time (s)", 0, 0.25, 0.01)
@@ -182,10 +193,14 @@ func _reset_tuning() -> void:
 		sliders[property].value = defaults[property]
 
 func _process(_delta: float) -> void:
+	if Input.is_action_just_pressed("lab_shaft"):
+		player.reset_player()
+		player.global_position = Vector2(7165, FLOOR_Y - 18)
+		player.camera.reset_smoothing()
 	if Input.is_action_just_pressed("lab_runway"):
 		player.reset_player()
 		player.global_position = Vector2(2700, FLOOR_Y - 18)
 		player.camera.reset_smoothing()
 	if Input.is_action_just_pressed("lab_panel"):
 		panel.visible = not panel.visible
-	telemetry.text = "SPEED %4.0f  |  PEAK %4.0f  |  %s  |  CHAIN x%d  |  %s" % [absf(player.velocity.x), player.peak_speed, "GROUND" if player.is_on_floor() else "AIR", player.chain, player.hop_feedback]
+	telemetry.text = "SPEED %4.0f  |  PEAK %4.0f  |  %s  |  CHAIN x%d  |  %s" % [absf(player.velocity.x), player.peak_speed, "GROUND" if player.is_on_floor() else (player.wall_state if not player.wall_state.is_empty() else "AIR"), player.chain, player.hop_feedback]
