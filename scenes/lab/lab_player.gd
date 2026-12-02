@@ -211,6 +211,8 @@ func _physics_process(delta: float) -> void:
 		buffer_left = jump_buffer
 		jump_press_age = 0.0
 	var axis := Input.get_axis("lab_left", "lab_right")
+	# Dash intent reads physical movement actions before wall-kick steering restrictions.
+	var dash_axis := _read_dash_axis(axis)
 	dash_cooldown_left = maxf(0.0, dash_cooldown_left - delta)
 	if grounded:
 		air_dashes_left = MAX_AIR_DASHES
@@ -219,8 +221,11 @@ func _physics_process(delta: float) -> void:
 	dash_chain_window = maxf(0.0, dash_chain_window - delta)
 	if dash_chain_window <= 0.0 and dash_left <= 0.0 and dash_windup_left <= 0.0 and not dash_chain_queued:
 		dash_combo = 0
-	if dash_chain_queued and (not Input.is_action_pressed("lab_dash") or Input.is_action_just_released("lab_dash")):
-		queued_dash_released = true
+	if dash_chain_queued and not queued_dash_released:
+		if not is_zero_approx(dash_axis):
+			queued_dash_axis = dash_axis
+		if not Input.is_action_pressed("lab_dash") or Input.is_action_just_released("lab_dash"):
+			queued_dash_released = true
 	# Ground dash + jump, in either input order within the short pending/exit window.
 	# A stationary charged wind-up is still cancellable, not a free boosted jump.
 	var dash_jump_ready := dash_windup_left <= 0.0 and (dash_left > 0.0 or dash_pending or dash_chain_window > 0.0 or (dash_pressed and dash_cooldown_left <= 0.0))
@@ -244,7 +249,7 @@ func _physics_process(delta: float) -> void:
 			# A fresh press close to the end of active travel queues one follow-up.
 			if dash_pressed and dash_windup_left <= 0.0 and dash_left <= DASH_CHAIN_EARLY + 0.0001 and (grounded or air_dashes_left > 0):
 				dash_chain_queued = true
-				queued_dash_axis = axis
+				queued_dash_axis = dash_axis if not is_zero_approx(dash_axis) else (-dash_direction if dash_turn_queued else facing)
 				queued_dash_released = false
 			elif dash_pressed and dash_windup_left <= 0.0 and dash_left > DASH_CHAIN_EARLY + 0.0001:
 				hop_feedback = "DASH EARLY"
@@ -256,7 +261,7 @@ func _physics_process(delta: float) -> void:
 	var dash_allowed := (grounded or air_dashes_left > 0) and (not crouched or _can_stand())
 	if not jump_pressed and dash_allowed and dash_cooldown_left <= 0.0:
 		if dash_chain_queued or (dash_pressed and dash_chain_window > 0.0):
-			var next_axis := axis if dash_pressed else queued_dash_axis
+			var next_axis := (dash_axis if not is_zero_approx(dash_axis) else facing) if dash_pressed else queued_dash_axis
 			var released := queued_dash_released if dash_chain_queued and not dash_pressed else false
 			dash_chain_queued = false
 			dash_pending = false
@@ -269,8 +274,12 @@ func _physics_process(delta: float) -> void:
 			# Until the hold threshold, ordinary movement is completely uninterrupted.
 			dash_pending = true
 			dash_pending_age = 0.0
-			dash_pending_direction = signf(axis) if not is_zero_approx(axis) else facing
+			dash_pending_direction = dash_axis if not is_zero_approx(dash_axis) else facing
 		if dash_pending:
+			# Capture late direction presses during the same Shift tap, including
+			# the release tick. Releasing A/D retains the last explicit intent.
+			if not is_zero_approx(dash_axis):
+				dash_pending_direction = dash_axis
 			dash_pending_age += delta
 			if not Input.is_action_pressed("lab_dash") or Input.is_action_just_released("lab_dash"):
 				dash_pending = false
@@ -471,6 +480,16 @@ func _start_dash_jump(direction: float, axis: float, delta: float) -> void:
 	wall_state = "DASH JUMP"
 	move_and_slide()
 	_update_camera_and_feedback(delta)
+
+func _read_dash_axis(axis: float) -> float:
+	# If both keys overlap, the newly pressed direction wins for dash intent.
+	var left_pressed := Input.is_action_just_pressed("lab_left")
+	var right_pressed := Input.is_action_just_pressed("lab_right")
+	if left_pressed and not right_pressed:
+		return -1.0
+	if right_pressed and not left_pressed:
+		return 1.0
+	return signf(axis)
 
 func _start_dash(axis: float, grounded: bool, charged: bool, chained: bool) -> void:
 	dash_jump_flight = false
