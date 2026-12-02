@@ -1,6 +1,9 @@
 extends CharacterBody2D
 
 signal respawned
+const CombatSystem = preload("res://scenes/combat/fighter_combat.gd")
+var combat
+var dodge_after_stun: bool = false
 @export var custom_fall_limit: float = 0.0
 
 @export var max_speed: float = 600.0
@@ -154,6 +157,12 @@ func _ready() -> void:
 	body_shape.shape = body_shape.shape.duplicate() as RectangleShape2D
 	# Slight inset avoids counting the floor or a touching side wall as overhead.
 	standing_probe.size = Vector2(19.0, 35.0)
+	collision_layer = 2
+	collision_mask = 1
+	combat = CombatSystem.new()
+	add_child(combat)
+	combat.setup(self, 0)
+	_bind_combat_inputs()
 
 func reset_player() -> void:
 	global_position = spawn_position
@@ -217,6 +226,9 @@ func reset_player() -> void:
 	wall_ignore_toward = false
 	wall_state = ""
 	_reset_camera_feedback()
+	if combat != null:
+		combat.reset()
+	dodge_after_stun = false
 	respawned.emit()
 
 func _physics_process(delta: float) -> void:
@@ -245,6 +257,26 @@ func _physics_process(delta: float) -> void:
 	if grounded:
 		air_dashes_left = MAX_AIR_DASHES
 		dash_jump_flight = false
+	var light := Input.is_action_just_pressed("combat_light")
+	var heavy := Input.is_action_just_pressed("combat_heavy")
+	var dodge := Input.is_action_just_pressed("combat_dodge")
+	var held := Input.is_action_pressed("combat_dodge")
+	var vertical := float(Input.is_action_pressed("lab_down")) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP))
+	if combat.hitstun > 0 or combat.hitstop > 0 and combat.has_launch:
+		dodge_after_stun = held
+	elif not held:
+		dodge_after_stun = false
+	if Input.is_action_just_pressed("combat_debug"):
+		combat.debug_hitboxes = not combat.debug_hitboxes
+	combat.facing = facing if not combat.is_busy() else combat.facing
+	var allow_combat := dash_left <= 0.0 and dash_windup_left <= 0.0 and (not crouched or _can_stand())
+	if combat.tick(delta, dash_axis, vertical, light, heavy, Input.is_action_pressed("combat_heavy"), dodge, dodge_after_stun, allow_combat):
+		if combat.dodge_left > 0:
+			dodge_after_stun = false
+		facing = combat.facing
+		buffer_left = 0.0
+		_update_camera_and_feedback(delta)
+		return
 	var dash_pressed := Input.is_action_just_pressed("lab_dash")
 	dash_jump_window = maxf(0.0, dash_jump_window - delta)
 	# The exit window is for dash-jumping only, never for another dash.
@@ -599,10 +631,40 @@ func _capture_dash_turn(axis: float) -> void:
 	elif Input.is_action_just_pressed(forward_action):
 		dash_turn_queued = false
 
-func is_invulnerable() -> bool:
-	# Combat damage handlers must consult this before applying damage or hit-stun.
-	# This does not disable terrain collision.
+func _bind_combat_inputs() -> void:
+	for pair in [["combat_light", KEY_J], ["combat_heavy", KEY_K], ["combat_dodge", KEY_CTRL], ["combat_debug", KEY_F3]]:
+		var action := StringName(pair[0])
+		if not InputMap.has_action(action):
+			InputMap.add_action(action)
+		var event := InputEventKey.new()
+		event.physical_keycode = pair[1]
+		if not InputMap.action_has_event(action, event):
+			InputMap.action_add_event(action, event)
+
+func combat_interrupt_motion() -> void:
+	if dash_left > 0.0 or dash_windup_left > 0.0:
+		_finish_dash(false)
+	dash_pending = false
+	dash_pending_released = false
+	dash_jump_window = 0.0
+	dash_jump_flight = false
+	wall_lock_left = 0.0
+	wall_grace_left = 0.0
+	wall_arc_active = false
+	wall_repeat_flight = false
+	wall_kick_flight = false
+	wall_side = 0
+	sliding = false
+	# Never expand the collision body inside a low ceiling.
+	if crouched and _can_stand():
+		_set_crouched(false)
+	buffer_left = 0.0
+
+func is_traversal_invulnerable() -> bool:
 	return dash_left > 0.0
+
+func is_invulnerable() -> bool:
+	return is_traversal_invulnerable() or (combat != null and combat.is_protected())
 
 func _update_dash(delta: float) -> void:
 	var duration := dash_max_time if dash_charged else dash_min_time

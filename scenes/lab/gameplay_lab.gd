@@ -1,6 +1,7 @@
 extends Node2D
 
 const PlayerScene = preload("res://scenes/lab/lab_player.tscn")
+const CombatGuard = preload("res://scenes/combat/combat_guard.gd")
 const LabParallax = preload("res://scenes/lab/lab_parallax.gd")
 var parallax_ready: bool = false
 const WORLD_WIDTH = 31000
@@ -60,6 +61,13 @@ func _ready() -> void:
 	player = PlayerScene.instantiate()
 	player.position = Vector2(100, FLOOR_Y - 18)
 	add_child(player)
+	var dummy := CombatGuard.new()
+	dummy.dummy = true
+	dummy.position = Vector2(540, FLOOR_Y - 18)
+	dummy.target = player
+	dummy.z_index = 3
+	add_child(dummy)
+	_world_label("COMBAT DUMMY / J LIGHT / K HEAVY / CTRL DODGE", Vector2(380, 345))
 	_build_parallax()
 	_build_ui()
 	queue_redraw()
@@ -372,12 +380,12 @@ func _build_ui() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var title := Label.new()
 	title.position = Vector2(18, 14)
-	title.text = "GAMEPLAY LAB / 39 — SUBTLE PARALLAX"
+	title.text = "GAMEPLAY LAB / 40 — COMBAT LAB"
 	title.add_theme_font_size_override("font_size", 20)
 	root.add_child(title)
 	var help := Label.new()
 	help.position = Vector2(18, 42)
-	help.text = "A/D move & air strafe · Space/W/Up jump · S duck/slide/fast-fall · Shift tap/hold dash · G shaft · T runway · R reset · L level 01"
+	help.text = "A/D move & air strafe · Space/W/Up jump · S duck/slide/fast-fall · Shift tap/hold dash · G shaft · T runway · R reset · L level 01 · J light · K heavy · Ctrl dodge · F3 hitboxes"
 	help.add_theme_font_size_override("font_size", 13)
 	help.add_theme_color_override("font_color", Color("#a6bac2"))
 	root.add_child(help)
@@ -537,4 +545,4 @@ func _process(_delta: float) -> void:
 				break
 	if Input.is_action_just_pressed("lab_panel"):
 		panel.visible = not panel.visible
-	telemetry.text = "SPEED %4.0f  |  PEAK %4.0f  |  %s  |  CHAIN x%d  |  WALL x%d / GRIP %d%%  |  AIR JUMP %d/1  |  DASH %s %d/3  |  %s  |  SLIDE %.0f px" % [absf(player.velocity.x), player.peak_speed, ("SLIDE" if player.sliding else ("DUCK" if player.crouched else "GROUND")) if player.is_on_floor() else (player.wall_state if not player.wall_state.is_empty() else ("AIR BRAKE" if player.precision_active else ("DASH JUMP" if player.dash_jump_flight else "AIR"))), player.chain, player.wall_chain, roundi((1.0 - player.wall_fatigue_ratio()) * 100.0), 1 if player.air_jump_available else 0, (("CHARGE %d%%" % roundi(player.dash_charge_ratio * 100.0)) if player.dash_windup_left > 0.0 else (("INVULN / TURN" if player.dash_turn_queued else ("LONG" if player.dash_charged else "SHORT")) if player.is_invulnerable() else ("RECOVER %.2fs" % player.dash_cooldown_left if player.dash_cooldown_left > 0.0 else ("READY" if player.is_on_floor() or player.air_dashes_left > 0 else "SPENT")))), player.air_dashes_left, player.hop_feedback, player.slide_distance]
+	telemetry.text = "SPEED %4.0f  |  PEAK %4.0f  |  %s  |  CHAIN x%d  |  WALL x%d / GRIP %d%%  |  AIR JUMP %d/1  |  DASH %s %d/3  |  %s  |  SLIDE %.0f px" % [absf(player.velocity.x), player.peak_speed, ("SLIDE" if player.sliding else ("DUCK" if player.crouched else "GROUND")) if player.is_on_floor() else (player.wall_state if not player.wall_state.is_empty() else ("AIR BRAKE" if player.precision_active else ("DASH JUMP" if player.dash_jump_flight else "AIR"))), player.chain, player.wall_chain, roundi((1.0 - player.wall_fatigue_ratio()) * 100.0), 1 if player.air_jump_available else 0, (("CHARGE %d%%" % roundi(player.dash_charge_ratio * 100.0)) if player.dash_windup_left > 0.0 else (("INVULN / TURN" if player.dash_turn_queued else ("LONG" if player.dash_charged else "SHORT")) if player.is_invulnerable() else ("RECOVER %.2fs" % player.dash_cooldown_left if player.dash_cooldown_left > 0.0 else ("READY" if player.is_on_floor() or player.air_dashes_left > 0 else "SPENT")))), player.air_dashes_left, player.hop_feedback, player.slide_distance] + "\nCOMBAT  " + player.combat.status()

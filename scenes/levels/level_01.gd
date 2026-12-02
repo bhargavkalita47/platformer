@@ -2,6 +2,8 @@ extends Node2D
 ## Level 01: a traversal-first opening chapter. World art and collision are separate.
 signal level_completed
 const PLAYER = preload("res://scenes/lab/lab_player.tscn")
+const CombatGuard = preload("res://scenes/combat/combat_guard.gd")
+var guards: Array[CharacterBody2D] = []
 const PARALLAX = preload("res://scenes/lab/lab_parallax.gd")
 const LAB_SCENE := "res://scenes/lab/gameplay_lab.tscn"
 const LEVEL_SCENE := "res://scenes/levels/level_01.tscn"
@@ -96,6 +98,9 @@ func _ready() -> void:
 	player.custom_fall_limit = 730.0
 	add_child(player)
 	player.respawned.connect(_on_respawn)
+	_spawn_guard(Vector2(1440,442), 130.0)
+	_spawn_guard(Vector2(3690,-98), 115.0)
+	_spawn_guard(Vector2(7670,442), 110.0)
 	var camera := player.get_node("Camera2D") as Camera2D
 	camera.limit_left = 0
 	camera.limit_right = WIDTH
@@ -114,6 +119,15 @@ func _ready() -> void:
 	_build_ui()
 	_validate_route()
 	queue_redraw()
+
+func _spawn_guard(at: Vector2, radius: float) -> void:
+	var guard := CombatGuard.new()
+	guard.position = at
+	guard.leash = radius
+	guard.target = player
+	guard.z_index = 4
+	add_child(guard)
+	guards.append(guard)
 
 func _build_route() -> void:
 	# 1. A safe first room. The small pit can be walked into and jumped out of.
@@ -352,7 +366,7 @@ func _build_ui() -> void:
 	right.alignment = BoxContainer.ALIGNMENT_END
 	status_label = _label(right, "", 13, Color("#e6daca"))
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var help := _label(right, "R  checkpoint   ·   L  movement lab", 12, Color("#b9b4ba"))
+	var help := _label(right, "J light  ·  K heavy  ·  Ctrl dodge\nR checkpoint  ·  L lab  ·  F3 hitboxes", 12, Color("#b9b4ba"))
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	progress = ProgressBar.new()
 	progress.show_percentage = false
@@ -441,7 +455,7 @@ func _process(delta: float) -> void:
 		flash_left = maxf(0.0, flash_left - delta)
 		flash_label.modulate.a = minf(1.0, flash_left * 2.0)
 	progress.value = maxf(progress.value, at.x)
-	status_label.text = "ECHOES  %d/3   ·   FALLS  %d" % [_echo_count(), deaths]
+	status_label.text = "ECHOES  %d/3   ·   FALLS  %d\n%s" % [_echo_count(), deaths, player.combat.status()]
 	if at.x >= END_X - 35.0 and at.x <= END_X + 60.0 and player.is_on_floor() and absf(at.y - 442.0) <= 28.0:
 		_complete()
 
@@ -460,6 +474,9 @@ func _on_respawn() -> void:
 	if completed:
 		return
 	deaths += 1
+	for guard in guards:
+		if is_instance_valid(guard) and not guard.defeated:
+			guard.restore()
 	_flash("The ruins remember  /  returned to last rest point")
 
 func _echo_count() -> int:
