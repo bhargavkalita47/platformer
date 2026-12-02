@@ -56,12 +56,10 @@ func _build_world() -> void:
 	# A separate vertical station, with 230 px between the climbable inner faces.
 	_platform(Rect2(6980, -700, 70, 1160))
 	_platform(Rect2(7280, -850, 70, 1310))
-	_platform(Rect2(6780, -700, 200, 20), true)
-	_platform(Rect2(7350, -850, 240, 20), true)
 	_world_label("09 / WALL SHAFT", Vector2(7070, 405))
 	_world_label("MOVE INTO WALL", Vector2(7070, 370))
 	_world_label("SPACE TO KICK", Vector2(7070, 345))
-	_world_label("SUMMIT / PASS UP THROUGH SHELF", Vector2(7380, -900))
+	_world_label("SUMMIT", Vector2(7380, -900))
 	_world_label("01 / MOVEMENT", Vector2(72, 405))
 	_world_label("02 / JUMP HEIGHT", Vector2(310, 245))
 	_world_label("03 / GAP 85", Vector2(790, 415))
@@ -117,7 +115,7 @@ func _build_ui() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var title := Label.new()
 	title.position = Vector2(18, 14)
-	title.text = "GAMEPLAY LAB / 14 — LEDGE TRAVERSAL"
+	title.text = "GAMEPLAY LAB / 15 — OPEN WALL SHAFT"
 	title.add_theme_font_size_override("font_size", 20)
 	root.add_child(title)
 	var help := Label.new()

@@ -59,3 +59,7 @@ Keep all player-selected baseline settings unchanged. Wall jumps now use indepen
 ## Iteration 14 — summit ledges and corner vaults
 
 The outward summit shelves of the shaft were solid overhangs, blocking vertical travel on the outer walls. Make just those two shelves one-way (pass from below, stand from above), keeping shaft walls and the slide tunnel solid. Add an automatic exposed-corner vault when airborne, moving toward a nearby wall and ascending/climbing, with no new button. Check a short upward sweep, a horizontal sweep and a valid landing surface before stepping around the corner; do not cross solid overhead geometry. The assist is bounded to 48 px of vertical correction and 24 px forward movement. Explicit jumps take priority. Existing movement defaults and wall kick strength remain unchanged.
+
+## Iteration 15 — open wall shaft
+
+Remove both protruding horizontal summit shelves entirely for now. Keep vertical walls, other test platforms, contextual corner vault assistance and all physics parameters unchanged.
