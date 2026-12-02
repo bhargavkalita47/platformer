@@ -3,7 +3,7 @@ extends CharacterBody2D
 @export var max_speed: float = 540.0
 @export var acceleration: float = 4200.0
 @export var braking: float = 2800.0
-@export var jump_speed: float = 1000.0
+@export var jump_speed: float = 880.0
 @export var gravity: float = 2100.0
 @export var fall_multiplier: float = 1.55
 @export var coyote_time: float = 0.10
@@ -122,10 +122,13 @@ func _physics_process(delta: float) -> void:
 			velocity.y = maxf(velocity.y, 500.0)
 		velocity.y = minf(velocity.y + gravity * gravity_scale * delta, fall_cap)
 		if wall_side != 0 and (is_zero_approx(axis) or axis * wall_side > 0.0):
-			if Input.is_action_pressed("lab_climb") and wall_climb_left > 0.0:
+			# Normal movement into the wall automatically converts into a brief wall run.
+			# Neutral or away input never starts a climb; fast-fall overrides it.
+			if axis * wall_side > 0.0 and wall_climb_left > 0.0 and not Input.is_action_pressed("lab_down"):
 				wall_climb_left = maxf(0.0, wall_climb_left - delta)
 				velocity.x = wall_side * 90.0
-				velocity.y = minf(velocity.y, -WALL_CLIMB_SPEED)
+				var climb_speed := clampf(maxf(WALL_CLIMB_SPEED, wall_approach_speed * 0.85), WALL_CLIMB_SPEED, 690.0)
+				velocity.y = minf(velocity.y, -climb_speed)
 				wall_state = "CLIMB"
 			elif velocity.y > 0.0 and not Input.is_action_pressed("lab_down"):
 				velocity.y = minf(velocity.y, WALL_SLIDE_SPEED)

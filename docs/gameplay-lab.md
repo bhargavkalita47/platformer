@@ -27,3 +27,7 @@ Replaces auto-hop: holding jump does not cause a repeat. Every jump requires a n
 ## Iteration 06 — vertical flow
 
 Jump speed 1000 with unchanged gravity. Space jumps or wall-kicks; W/Up is now dedicated to climbing. Press toward a wall or stay neutral to slide; hold W/Up to climb briefly (380 ms of powered ascent, renewed by reaching the opposite wall or ground). Space on/near a wall kicks away with a strong upward launch, preserves incoming horizontal speed within the existing cap, and briefly protects the launch from opposing input. A new press is required for each kick. No automatic hopping. G teleports to a 230 px-wide, 1160+ px-tall wall shaft; T still opens the runway. The lab geometry and climb limits remain experimental; no health cost or narrative systems yet.
+
+## Iteration 07 — contextual wall traversal
+
+Jump speed 880 (between 760 and 1000), unchanged gravity. Restore Space/W/Up as the same jump action. No separate climb action. Airborne directional input into a wall automatically runs upward for the existing 380 ms budget, with upward speed scaled by incoming horizontal momentum (470–690 px/s). Neutral input does not initiate a climb, moving away disengages, and S/Down overrides climbing and sliding. Fresh jump inputs still wall-kick and preserve horizontal momentum; manual timed bunny hops remain unchanged. Ground movement alone does not initiate a climb. G/T/R/Tab diagnostics remain available.

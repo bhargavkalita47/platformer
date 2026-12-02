@@ -12,8 +12,7 @@ var defaults: Dictionary = {}
 func _enter_tree() -> void:
 	_bind_action("lab_left", [KEY_A, KEY_LEFT])
 	_bind_action("lab_right", [KEY_D, KEY_RIGHT])
-	_bind_action("lab_jump", [KEY_SPACE])
-	_bind_action("lab_climb", [KEY_W, KEY_UP])
+	_bind_action("lab_jump", [KEY_SPACE, KEY_W, KEY_UP])
 	_bind_action("lab_shaft", [KEY_G])
 	_bind_action("lab_down", [KEY_S, KEY_DOWN])
 	_bind_action("lab_reset", [KEY_R])
@@ -60,7 +59,7 @@ func _build_world() -> void:
 	_platform(Rect2(6780, -700, 200, 20))
 	_platform(Rect2(7350, -850, 240, 20))
 	_world_label("09 / WALL SHAFT", Vector2(7070, 405))
-	_world_label("W / UP CLIMB", Vector2(7070, 370))
+	_world_label("MOVE INTO WALL", Vector2(7070, 370))
 	_world_label("SPACE TO KICK", Vector2(7070, 345))
 	_world_label("SUMMIT", Vector2(7380, -900))
 	_world_label("01 / MOVEMENT", Vector2(72, 405))
@@ -115,12 +114,12 @@ func _build_ui() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var title := Label.new()
 	title.position = Vector2(18, 14)
-	title.text = "GAMEPLAY LAB / 06 — VERTICAL FLOW"
+	title.text = "GAMEPLAY LAB / 07 — AUTOMATIC WALL RUN"
 	title.add_theme_font_size_override("font_size", 20)
 	root.add_child(title)
 	var help := Label.new()
 	help.position = Vector2(18, 42)
-	help.text = "A/D move · Space jump/kick · W climb · S fast-fall · G shaft · T runway · R reset · Tab"
+	help.text = "A/D move & wall run · Space/W/Up jump or kick · S fast-fall · G shaft · T runway · R reset"
 	help.add_theme_font_size_override("font_size", 13)
 	help.add_theme_color_override("font_color", Color("#a6bac2"))
 	root.add_child(help)
