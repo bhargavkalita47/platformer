@@ -1,8 +1,9 @@
 extends Node2D
 
 const PlayerScene = preload("res://scenes/lab/lab_player.tscn")
-const WORLD_WIDTH = 26400
-const WORLD_TOP = -1900
+const WORLD_WIDTH = 31000
+const WORLD_TOP = -2850
+const WORLD_BOTTOM = 2350
 const FLOOR_Y = 460
 const STATIONS = [
 	{"name": "01 / Foundation", "spawn": Vector2(100, 442)},
@@ -13,7 +14,10 @@ const STATIONS = [
 	{"name": "06 / Slide tunnels", "spawn": Vector2(14200, 442)},
 	{"name": "07 / Wall-hop canyon", "spawn": Vector2(17000, 442)},
 	{"name": "08 / Dash course", "spawn": Vector2(19900, 442)},
-	{"name": "09 / Mixed traversal", "spawn": Vector2(22600, 442)}
+	{"name": "09 / Mixed traversal", "spawn": Vector2(22600, 442)},
+	{"name": "V / Vertical ascent", "spawn": Vector2(26500, 442)},
+	{"name": "B / Summit skyway", "spawn": Vector2(26900, -2318)},
+	{"name": "N / Underground basin", "spawn": Vector2(28650, 2182)}
 ]
 var checkpoint_index: int = 0
 var station_picker: OptionButton
@@ -34,7 +38,7 @@ func _enter_tree() -> void:
 	_bind_action("lab_reset", [KEY_R])
 	_bind_action("lab_runway", [KEY_T])
 	_bind_action("lab_panel", [KEY_TAB])
-	var station_keys := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9]
+	var station_keys := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_V, KEY_B, KEY_N]
 	for i in range(STATIONS.size()):
 		_bind_action(StringName("lab_zone_%d" % i), [station_keys[i]])
 
@@ -71,7 +75,7 @@ func _build_world() -> void:
 	_platform(Rect2(2140, 290, 100, 18))
 	_platform(Rect2(2290, 235, 160, 18))
 	_platform(Rect2(-30, -40, 30, 590))
-	_platform(Rect2(WORLD_WIDTH, WORLD_TOP, 30, 2450))
+	_platform(Rect2(WORLD_WIDTH, WORLD_TOP, 30, WORLD_BOTTOM - WORLD_TOP))
 	# A separate vertical station, with 230 px between the climbable inner faces.
 	_platform(Rect2(6980, -700, 70, 1160))
 	_platform(Rect2(7280, -850, 70, 1310))
@@ -95,10 +99,11 @@ func _build_world() -> void:
 	_build_wall_canyon()
 	_build_dash_course()
 	_build_mixed_course()
+	_build_vertical_course()
 	for i in range(STATIONS.size()):
 		var station: Dictionary = STATIONS[i]
 		var at: Vector2 = station["spawn"]
-		_world_label("%d  /  CHECKPOINT" % (i + 1), at + Vector2(-65, -60))
+		_world_label("%s  /  CHECKPOINT" % str(station["name"]).split(" / ")[0], at + Vector2(-65, -60))
 
 func _build_gap_course() -> void:
 	# Increasing gaps on otherwise unobstructed ground. All distances in world pixels.
@@ -211,6 +216,59 @@ func _build_mixed_course() -> void:
 	_world_label("FINISH / FREE PRACTICE", Vector2(26020, 380))
 
 
+func _build_vertical_course() -> void:
+	# The new district is connected to the old course at ground level.
+	_platform(Rect2(26400, 460, 1580, 90))
+	_platform(Rect2(29380, 460, 1620, 90))
+	_world_label("V / ASCENT — TWO WAYS UP", Vector2(26480, 390))
+	# A zigzag staircase allows precise jumps or double jumps to the summit.
+	for i in range(22):
+		var x := 26600.0 if i % 2 == 0 else 26845.0
+		var y := 340.0 - float(i) * 120.0
+		_platform(Rect2(x, y, 125, 18))
+		if i % 5 == 0:
+			_world_label("ASCENT / +%d PX" % roundi(460.0 - y), Vector2(x - 100, y - 48))
+	# Suspended wall pair: walk underneath to enter; alternate kicks up the shaft.
+	_platform(Rect2(27250, -1900, 70, 2180))
+	_platform(Rect2(27550, -2050, 70, 2330))
+	_world_label("WALL-HOP EXPRESS / 230 PX", Vector2(27180, 350))
+	# Summit is a distinct rest platform, not a protrusion attached to a wall.
+	_platform(Rect2(26550, -2300, 580, 24))
+	_world_label("B / SUMMIT — SKYWAY", Vector2(26600, -2390))
+	for rect in [
+		Rect2(27320, -2220, 200, 20), Rect2(27780, -2150, 120, 20),
+		Rect2(28140, -2070, 160, 20), Rect2(28560, -1990, 140, 20),
+		Rect2(28940, -1850, 150, 20), Rect2(29310, -1690, 190, 20),
+		Rect2(29700, -1540, 160, 20), Rect2(30100, -1370, 120, 20),
+		Rect2(30500, -1190, 280, 20)
+	]:
+		_platform(rect)
+	_world_label("SKYWAY / LONG AERIAL LINKS", Vector2(27780, -2220))
+	_world_label("DROP ZONE / FAST FALL + AIR BRAKE", Vector2(28240, -1800))
+	# A separate right-side ascent/descent route links the skyway and ground.
+	for i in range(12):
+		var x := 29780.0 if i % 2 == 0 else 30030.0
+		var y := 330.0 - float(i) * 140.0
+		_platform(Rect2(x, y, 135, 18))
+	# Below the ground-level opening: a large drop basin with an open central chute.
+	_platform(Rect2(27900, 550, 80, 1650))
+	_platform(Rect2(29380, 550, 80, 1650))
+	_platform(Rect2(27900, 2200, 1560, 90))
+	_world_label("UNDERGROUND / OPEN DROP SHAFT", Vector2(28280, 580))
+	for i in range(9):
+		var x := 28040.0 if i % 2 == 0 else 28215.0
+		var y := 630.0 + float(i) * 170.0
+		_platform(Rect2(x, y, 105, 18))
+	# Return staircase: 120 px rise between footholds, then jump onto the right bank.
+	for i in range(14):
+		var x := 28910.0 if i % 2 == 0 else 29145.0
+		var y := 2080.0 - float(i) * 120.0
+		_platform(Rect2(x, y, 125, 18))
+	_world_label("N / UNDERGROUND BASIN", Vector2(28380, 2110))
+	_world_label("RETURN ASCENT", Vector2(28920, 2050))
+	_world_label("SURFACE EXIT", Vector2(29390, 385))
+	_world_label("UPPER ROUTE / GROUND ROUTE / UNDERGROUND ROUTE", Vector2(29500, 400))
+
 func _platform(rect: Rect2, one_way: bool = false) -> void:
 	var body := StaticBody2D.new()
 	body.position = rect.get_center()
@@ -242,8 +300,8 @@ func _world_label(value: String, at: Vector2) -> void:
 
 func _draw() -> void:
 	for x in range(0, WORLD_WIDTH, 40):
-		draw_line(Vector2(x, WORLD_TOP), Vector2(x, 590), Color(0.35, 0.5, 0.55, 0.10))
-	for y in range(WORLD_TOP, 590, 40):
+		draw_line(Vector2(x, WORLD_TOP), Vector2(x, WORLD_BOTTOM), Color(0.35, 0.5, 0.55, 0.10))
+	for y in range(WORLD_TOP, WORLD_BOTTOM, 40):
 		draw_line(Vector2(0, y), Vector2(WORLD_WIDTH, y), Color(0.35, 0.5, 0.55, 0.10))
 
 func _build_ui() -> void:
@@ -255,7 +313,7 @@ func _build_ui() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var title := Label.new()
 	title.position = Vector2(18, 14)
-	title.text = "GAMEPLAY LAB / 23 — EXPANDED PLAYGROUND"
+	title.text = "GAMEPLAY LAB / 24 — VERTICAL PLAYGROUND"
 	title.add_theme_font_size_override("font_size", 20)
 	root.add_child(title)
 	var help := Label.new()
@@ -287,7 +345,7 @@ func _build_ui() -> void:
 	station_picker.item_selected.connect(_travel_to_station)
 	station_ui.add_child(station_picker)
 	var shortcut := Label.new()
-	shortcut.text = "1–9 jump to station · R retry checkpoint · Tab tuning"
+	shortcut.text = "1–9 / V B N stations · R retry · Tab tuning"
 	shortcut.add_theme_font_size_override("font_size", 11)
 	station_ui.add_child(shortcut)
 

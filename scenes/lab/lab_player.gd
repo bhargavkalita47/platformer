@@ -422,7 +422,8 @@ func _update_camera_and_feedback(delta: float) -> void:
 	peak_speed = maxf(peak_speed, absf(velocity.x))
 	var look_ahead := clampf(velocity.x * 0.20, -120.0, 120.0)
 	camera.position.x = lerpf(camera.position.x, look_ahead, 1.0 - exp(-9.0 * delta))
-	if global_position.y > 740.0:
+	var fall_limit := 2480.0 if global_position.x >= 26400.0 else 740.0
+	if global_position.y > fall_limit:
 		reset_player()
 	queue_redraw()
 
