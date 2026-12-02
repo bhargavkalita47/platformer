@@ -1,5 +1,8 @@
 extends CharacterBody2D
 
+signal respawned
+@export var custom_fall_limit: float = 0.0
+
 @export var max_speed: float = 600.0
 @export var camera_intensity: float = 0.5
 @export var acceleration: float = 5000.0
@@ -214,6 +217,7 @@ func reset_player() -> void:
 	wall_ignore_toward = false
 	wall_state = ""
 	_reset_camera_feedback()
+	respawned.emit()
 
 func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("lab_reset"):
@@ -678,7 +682,7 @@ func _reset_camera_feedback() -> void:
 
 func _update_camera_and_feedback(delta: float) -> void:
 	peak_speed = maxf(peak_speed, absf(velocity.x))
-	var fall_limit := 2480.0 if global_position.x >= 26400.0 else 740.0
+	var fall_limit := custom_fall_limit if custom_fall_limit > 0.0 else (2480.0 if global_position.x >= 26400.0 else 740.0)
 	if global_position.y > fall_limit:
 		reset_player()
 		queue_redraw()

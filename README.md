@@ -1,6 +1,6 @@
 # Platformer
 
-Godot 4.7 project. The initial scene is a temporary runtime and input test, not the game.
+Godot 4.7 project. The initial scene is Chapter I: Dusk Ruins, an authored traversal level. Press L to switch between the game and the original movement laboratory.
 
 ## Cloud workflow
 

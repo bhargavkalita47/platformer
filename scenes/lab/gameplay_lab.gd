@@ -40,6 +40,7 @@ func _enter_tree() -> void:
 	_bind_action("lab_reset", [KEY_R])
 	_bind_action("lab_runway", [KEY_T])
 	_bind_action("lab_panel", [KEY_TAB])
+	_bind_action("lab_level", [KEY_L])
 	var station_keys := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_V, KEY_B, KEY_N]
 	for i in range(STATIONS.size()):
 		_bind_action(StringName("lab_zone_%d" % i), [station_keys[i]])
@@ -376,7 +377,7 @@ func _build_ui() -> void:
 	root.add_child(title)
 	var help := Label.new()
 	help.position = Vector2(18, 42)
-	help.text = "A/D move & air strafe · Space/W/Up jump · S duck/slide/fast-fall · Shift tap/hold dash · G shaft · T runway · R reset"
+	help.text = "A/D move & air strafe · Space/W/Up jump · S duck/slide/fast-fall · Shift tap/hold dash · G shaft · T runway · R reset · L level 01"
 	help.add_theme_font_size_override("font_size", 13)
 	help.add_theme_color_override("font_color", Color("#a6bac2"))
 	root.add_child(help)
@@ -516,6 +517,9 @@ func _travel_to_station(index: int) -> void:
 	player.camera.reset_smoothing()
 
 func _process(_delta: float) -> void:
+	if Input.is_action_just_pressed("lab_level"):
+		get_tree().change_scene_to_file("res://scenes/levels/level_01.tscn")
+		return
 	if Input.is_action_just_pressed("lab_shaft"):
 		_travel_to_station(2)
 	if Input.is_action_just_pressed("lab_runway"):
