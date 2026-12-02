@@ -1,0 +1,3 @@
+DUSK RUINS — 8-layer pixel art parallax prototype
+
+Godot 4.3+: extract the parallax_background folder into your project root (res://). Instance dusk_ruins.tscn in your level and enable Camera2D. The scene uses Nearest filtering, 2x sprite scale, horizontal repeat width 1728, and independent scroll scales. All layers are behind gameplay (negative z-index). Intended for horizontal movement; vertical scroll is locked. Adjust sprite scale, repeat width (864 * scale), and alignment to suit your viewport. Textures are 864 x 250 RGBA; sky opaque, other layers have extracted alpha. Mirrored repeat is intentional; some edge-mask artifacts and symmetry may be visible. Scene has not been run in Godot.
