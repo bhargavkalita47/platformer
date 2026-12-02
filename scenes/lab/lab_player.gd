@@ -3,15 +3,15 @@ extends CharacterBody2D
 @export var max_speed: float = 540.0
 @export var acceleration: float = 4200.0
 @export var braking: float = 2800.0
-@export var jump_speed: float = 570.0
+@export var jump_speed: float = 760.0
 @export var gravity: float = 2100.0
 @export var fall_multiplier: float = 1.55
 @export var coyote_time: float = 0.10
 @export var jump_buffer: float = 0.12
 
 const LAND_CHAIN_WINDOW: float = 0.14
-const BOOST_LIMIT_RATIO: float = 1.35
-const BOOST_PER_HOP: float = 65.0
+const BOOST_LIMIT_RATIO: float = 1.50
+const BOOST_PER_HOP: float = 85.0
 
 var coyote_left: float = 0.0
 var buffer_left: float = 0.0
@@ -52,6 +52,7 @@ func _physics_process(delta: float) -> void:
 	buffer_left = maxf(0.0, buffer_left - delta)
 	landing_window = maxf(0.0, landing_window - delta)
 	var jump_pressed := Input.is_action_just_pressed("lab_jump")
+	var jump_held := Input.is_action_pressed("lab_jump")
 	if jump_pressed:
 		buffer_left = jump_buffer
 	var axis := Input.get_axis("lab_left", "lab_right")
@@ -69,14 +70,16 @@ func _physics_process(delta: float) -> void:
 			fall_cap = 1800.0
 			velocity.y = maxf(velocity.y, 500.0)
 		velocity.y = minf(velocity.y + gravity * gravity_scale * delta, fall_cap)
-	if (jump_pressed or buffer_left > 0.0) and (grounded or coyote_left > 0.0):
-		# A well-timed re-jump converts the landing into additional horizontal speed.
+	var auto_hop := grounded and jump_held
+	if auto_hop or ((jump_pressed or buffer_left > 0.0) and (grounded or coyote_left > 0.0)):
+		# Held jump automatically launches on the first grounded physics tick.
+		# A same-direction landing hop carries and increases horizontal speed.
 		if grounded and landing_window > 0.0 and velocity.x * axis > 0.0 and absf(velocity.x) >= max_speed * 0.70:
 			velocity.x = signf(velocity.x) * minf(absf(velocity.x) + BOOST_PER_HOP, max_speed * BOOST_LIMIT_RATIO)
 			chain += 1
 		else:
 			chain = 0
-		velocity.y = -jump_speed if Input.is_action_pressed("lab_jump") else -jump_speed * 0.42
+		velocity.y = -jump_speed if jump_held else -jump_speed * 0.42
 		coyote_left = 0.0
 		buffer_left = 0.0
 		landing_window = 0.0

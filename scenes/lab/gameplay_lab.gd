@@ -1,7 +1,7 @@
 extends Node2D
 
 const PlayerScene = preload("res://scenes/lab/lab_player.tscn")
-const WORLD_WIDTH = 3840
+const WORLD_WIDTH = 6800
 const FLOOR_Y = 460
 var player
 var telemetry: Label
@@ -15,6 +15,7 @@ func _enter_tree() -> void:
 	_bind_action("lab_jump", [KEY_SPACE, KEY_W, KEY_UP])
 	_bind_action("lab_down", [KEY_S, KEY_DOWN])
 	_bind_action("lab_reset", [KEY_R])
+	_bind_action("lab_runway", [KEY_T])
 	_bind_action("lab_panel", [KEY_TAB])
 
 func _bind_action(action: StringName, keys: Array) -> void:
@@ -39,7 +40,7 @@ func _build_world() -> void:
 	_platform(Rect2(0, 460, 780, 90))
 	_platform(Rect2(865, 460, 390, 90))
 	_platform(Rect2(1360, 460, 300, 90))
-	_platform(Rect2(1785, 460, 2055, 90))
+	_platform(Rect2(1785, 460, 5015, 90))
 	_platform(Rect2(315, 390, 100, 18))
 	_platform(Rect2(465, 335, 100, 18))
 	_platform(Rect2(615, 280, 100, 18))
@@ -50,14 +51,15 @@ func _build_world() -> void:
 	_platform(Rect2(2140, 290, 100, 18))
 	_platform(Rect2(2290, 235, 160, 18))
 	_platform(Rect2(-30, -40, 30, 590))
-	_platform(Rect2(3840, -40, 30, 590))
+	_platform(Rect2(6800, -40, 30, 590))
 	_world_label("01 / MOVEMENT", Vector2(72, 405))
 	_world_label("02 / JUMP HEIGHT", Vector2(310, 245))
 	_world_label("03 / GAP 85", Vector2(790, 415))
 	_world_label("04 / GAP 105", Vector2(1260, 415))
 	_world_label("05 / GAP 125", Vector2(1660, 415))
 	_world_label("06 / ASCENT", Vector2(1840, 215))
-	_world_label("07 / MOMENTUM RUNWAY — RE-JUMP ON LANDING", Vector2(2660, 405))
+	_world_label("07 / MOMENTUM RUNWAY — HOLD JUMP + DIRECTION", Vector2(2660, 405))
+	_world_label("08 / MAXIMUM SPEED TEST", Vector2(5100, 405))
 
 func _platform(rect: Rect2) -> void:
 	var body := StaticBody2D.new()
@@ -102,12 +104,12 @@ func _build_ui() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var title := Label.new()
 	title.position = Vector2(18, 14)
-	title.text = "GAMEPLAY LAB / 03 — MOMENTUM"
+	title.text = "GAMEPLAY LAB / 04 — BUNNY HOP"
 	title.add_theme_font_size_override("font_size", 20)
 	root.add_child(title)
 	var help := Label.new()
 	help.position = Vector2(18, 42)
-	help.text = "A/D move · Space jump / chain on landing · S fast-fall · R reset · Tab tuning"
+	help.text = "A/D move · Hold Space to bunny hop · S fast-fall · R reset · T runway · Tab tuning"
 	help.add_theme_font_size_override("font_size", 13)
 	help.add_theme_color_override("font_color", Color("#a6bac2"))
 	root.add_child(help)
@@ -138,7 +140,7 @@ func _build_ui() -> void:
 	_add_slider(list, "max_speed", "Run speed", 120, 850, 5)
 	_add_slider(list, "acceleration", "Acceleration", 400, 20000, 100)
 	_add_slider(list, "braking", "Ground braking", 400, 24000, 100)
-	_add_slider(list, "jump_speed", "Jump strength", 250, 850, 5)
+	_add_slider(list, "jump_speed", "Jump strength", 250, 1100, 5)
 	_add_slider(list, "gravity", "Gravity", 500, 3500, 25)
 	_add_slider(list, "fall_multiplier", "Fall gravity", 1, 2.5, 0.05)
 	_add_slider(list, "coyote_time", "Coyote time (s)", 0, 0.25, 0.01)
@@ -180,6 +182,10 @@ func _reset_tuning() -> void:
 		sliders[property].value = defaults[property]
 
 func _process(_delta: float) -> void:
+	if Input.is_action_just_pressed("lab_runway"):
+		player.reset_player()
+		player.global_position = Vector2(2700, FLOOR_Y - 18)
+		player.camera.reset_smoothing()
 	if Input.is_action_just_pressed("lab_panel"):
 		panel.visible = not panel.visible
 	telemetry.text = "SPEED %4.0f  |  PEAK %4.0f  |  %s  |  CHAIN x%d" % [absf(player.velocity.x), player.peak_speed, "GROUND" if player.is_on_floor() else "AIR", player.chain]
