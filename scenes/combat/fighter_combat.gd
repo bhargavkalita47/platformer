@@ -45,6 +45,11 @@ var debug_hitboxes: bool = false
 var disabled: bool = false
 var label: String = "READY"
 var flash: int = 0
+# Lifetime diagnostics; not reset on a fall.
+var attack_count: int = 0
+var active_count: int = 0
+var total_hits: int = 0
+var last_attack: String = "—"
 
 func setup(actor: CharacterBody2D, actor_team: int) -> void:
 	body = actor
@@ -83,7 +88,7 @@ func is_busy() -> bool:
 	return not move_id.is_empty() or hitstun > 0 or hitstop > 0 or dodge_left > 0 or charging
 
 func status() -> String:
-	return "%s  |  %.0f%%  |  Dodge %s" % [label, damage, "READY" if dodge_cd == 0 else "%.1fs" % (float(dodge_cd)/60.0)]
+	return "%s  |  %.0f%%  |  Dodge %s\nLast: %s  ·  Attacks %d  ·  Hits %d" % [label, damage, "READY" if dodge_cd == 0 else "%.1fs" % (float(dodge_cd)/60.0), last_attack, attack_count, total_hits]
 
 func _hurtbox() -> Rect2:
 	var collider := body.get_node_or_null("CollisionShape2D") as CollisionShape2D
@@ -111,6 +116,8 @@ func _start_move(id: String, axis: float, heavy_held: bool, gc: bool) -> bool:
 		facing = signf(axis)
 	move_id = id
 	move_data = DATA.MOVES[id].duplicate()
+	attack_count += 1
+	last_attack = str(move_data[0])
 	move_frame = 0
 	hit_targets.clear()
 	hit_confirmed = false
@@ -211,6 +218,7 @@ func _resolve_hits() -> void:
 			chase_left = CHASE_WINDOW
 			chase_dir = signf(node.body.global_position.x - body.global_position.x)
 			combo_hits += 1
+			total_hits += 1
 			combo_window = 55
 			flash = 8
 			label = str(move_data[0]) + " / HIT"
@@ -320,6 +328,7 @@ func _tick_attack(delta: float, heavy_held: bool, axis: float) -> bool:
 			_gravity(delta, 0.55)
 	elif move_frame < start + active:
 		if move_frame == start:
+			active_count += 1
 			body.velocity.x = motion.x * facing
 			if move_id == "recovery" or move_id == "pound":
 				body.velocity.y = motion.y
@@ -359,8 +368,15 @@ func _draw() -> void:
 		var rect := _attack_rect()
 		var active := not charging and move_frame >= int(move_data[1]) and move_frame < int(move_data[1]) + int(move_data[2])
 		if active:
-			draw_rect(rect, Color(1.0,0.81,0.43,0.12))
-			draw_arc(rect.get_center(), minf(rect.size.x,rect.size.y)*0.48, 0.0, TAU, 20, Color(1.0,0.84,0.53,0.8), 2.0, true)
+			var reach := rect.get_center()
+			var forceful := move_id.ends_with("heavy") or move_id == "recovery" or move_id == "pound"
+			var tint := Color("#ffb66c") if forceful else Color("#fff2cf")
+			var origin := Vector2(facing * 5.0, -7.0)
+			draw_line(origin, reach, Color(0.22,0.15,0.18,0.85), 8.0, true)
+			draw_line(origin, reach, tint, 4.5, true)
+			draw_circle(reach, 5.0 if not forceful else 8.0, tint)
+			draw_arc(reach, minf(rect.size.x,rect.size.y)*0.60, -1.15, 1.15, 24, tint, 4.0 if forceful else 3.0, true)
+			draw_rect(rect, Color(1.0,0.81,0.43,0.18))
 		elif charging:
 			draw_arc(Vector2.ZERO, 26.0, -PI/2.0, -PI/2.0+TAU*maxf(charge_ratio,0.02), 24, Color("#ffd48b"), 2.0, true)
 		if debug_hitboxes:

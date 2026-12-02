@@ -9,3 +9,7 @@ Level 01 includes three guards; lab includes a passive dummy that resets after k
 ## Mouse input reliability
 
 Retain action map bindings, additionally latch raw mouse presses in _input and sample physical mouse-button rising edges in physics. Both routes are merged into a single attack request per tick; right mouse hold feeds heavy charge. The HUD shows last attack input and cumulative request count to distinguish input delivery from attack availability. Previous build/deploy succeeded; actual browser input failure has not been reproduced here.
+
+## Browser input regression and visual feedback
+
+Web export injects a canvas-only mouse counter bridge and suppresses context menus on the game canvas. Browser mouse edges are consumed once from the bridge when available; native input remains via raw event/polling fallback. J/K retain independent InputMap actions. The HUD exposes lifetime attack starts, active phases, hit count and last accepted move. Visible arm/reach and swing feedback uses the existing attack geometry. A Playwright test against exported WebGL checks LMB/RMB neutral attack startup and active phase, RMB charging/release, and J; the build must pass it before deployment. Browser test does not validate enemy damage or all directional attacks. No timing or movement changes.

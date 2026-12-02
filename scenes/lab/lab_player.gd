@@ -10,6 +10,9 @@ var mouse_left_previous: bool = false
 var mouse_right_previous: bool = false
 var combat_input_feedback: String = "—"
 var combat_input_count: int = 0
+var web_mouse: JavaScriptObject
+var web_light_seen: int = 0
+var web_heavy_seen: int = 0
 @export var custom_fall_limit: float = 0.0
 
 @export var max_speed: float = 600.0
@@ -169,6 +172,11 @@ func _ready() -> void:
 	add_child(combat)
 	combat.setup(self, 0)
 	_bind_combat_inputs()
+	if OS.has_feature("web"):
+		web_mouse = JavaScriptBridge.get_interface("platformerMouse")
+		if web_mouse != null:
+			web_light_seen = int(web_mouse.light)
+			web_heavy_seen = int(web_mouse.heavy)
 
 func reset_player() -> void:
 	global_position = spawn_position
@@ -277,6 +285,16 @@ func _physics_process(delta: float) -> void:
 	mouse_heavy_queued = false
 	mouse_left_previous = left_now
 	mouse_right_previous = right_now
+	# Browser counters preserve even a full press/release between engine frames.
+	# Use one mouse source at a time to avoid duplicate attacks.
+	if web_mouse != null:
+		var light_total := int(web_mouse.light)
+		var heavy_total := int(web_mouse.heavy)
+		mouse_light = light_total != web_light_seen
+		mouse_heavy = heavy_total != web_heavy_seen
+		web_light_seen = light_total
+		web_heavy_seen = heavy_total
+		right_now = bool(web_mouse.heavyHeld)
 	var light := Input.is_action_just_pressed("combat_light") or mouse_light
 	var heavy := Input.is_action_just_pressed("combat_heavy") or mouse_heavy
 	if light or heavy:
@@ -293,7 +311,18 @@ func _physics_process(delta: float) -> void:
 		combat.debug_hitboxes = not combat.debug_hitboxes
 	combat.facing = facing if not combat.is_busy() else combat.facing
 	var allow_combat := dash_left <= 0.0 and dash_windup_left <= 0.0 and (not crouched or _can_stand())
-	if combat.tick(delta, dash_axis, vertical, light, heavy, (Input.is_action_pressed("combat_heavy") or right_now), dodge, dodge_after_stun, allow_combat):
+	var combat_handled: bool = combat.tick(delta, dash_axis, vertical, light, heavy, (Input.is_action_pressed("combat_heavy") or right_now), dodge, dodge_after_stun, allow_combat)
+	if web_mouse != null:
+		web_mouse.inputCount = combat_input_count
+		web_mouse.lastInput = combat_input_feedback
+		web_mouse.attackCount = combat.attack_count
+		web_mouse.activeCount = combat.active_count
+		web_mouse.hitCount = combat.total_hits
+		web_mouse.lastAttack = combat.last_attack
+		web_mouse.currentAttack = combat.move_id
+		web_mouse.charging = combat.charging
+		web_mouse.ready = true
+	if combat_handled:
 		if combat.dodge_left > 0:
 			dodge_after_stun = false
 		facing = combat.facing
@@ -655,6 +684,8 @@ func _capture_dash_turn(axis: float) -> void:
 		dash_turn_queued = false
 
 func _input(event: InputEvent) -> void:
+	if web_mouse != null:
+		return
 	if event is InputEventMouseButton:
 		var click := event as InputEventMouseButton
 		if not click.pressed:
@@ -673,12 +704,6 @@ func _bind_combat_inputs() -> void:
 		event.physical_keycode = pair[1]
 		if not InputMap.action_has_event(action, event):
 			InputMap.action_add_event(action, event)
-	for pair in [["combat_light", MOUSE_BUTTON_LEFT], ["combat_heavy", MOUSE_BUTTON_RIGHT]]:
-		var action := StringName(pair[0])
-		var mouse_event := InputEventMouseButton.new()
-		mouse_event.button_index = pair[1]
-		if not InputMap.action_has_event(action, mouse_event):
-			InputMap.action_add_event(action, mouse_event)
 
 func combat_interrupt_motion() -> void:
 	if dash_left > 0.0 or dash_windup_left > 0.0:
