@@ -640,6 +640,12 @@ func _bind_combat_inputs() -> void:
 		event.physical_keycode = pair[1]
 		if not InputMap.action_has_event(action, event):
 			InputMap.action_add_event(action, event)
+	for pair in [["combat_light", MOUSE_BUTTON_LEFT], ["combat_heavy", MOUSE_BUTTON_RIGHT]]:
+		var action := StringName(pair[0])
+		var mouse_event := InputEventMouseButton.new()
+		mouse_event.button_index = pair[1]
+		if not InputMap.action_has_event(action, mouse_event):
+			InputMap.action_add_event(action, mouse_event)
 
 func combat_interrupt_motion() -> void:
 	if dash_left > 0.0 or dash_windup_left > 0.0:

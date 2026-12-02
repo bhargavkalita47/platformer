@@ -366,7 +366,7 @@ func _build_ui() -> void:
 	right.alignment = BoxContainer.ALIGNMENT_END
 	status_label = _label(right, "", 13, Color("#e6daca"))
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var help := _label(right, "J light  ·  K heavy  ·  Ctrl dodge\nR checkpoint  ·  L lab  ·  F3 hitboxes", 12, Color("#b9b4ba"))
+	var help := _label(right, "J/LMB light  ·  K/RMB heavy  ·  Ctrl dodge\nR checkpoint  ·  L lab  ·  F3 hitboxes", 12, Color("#b9b4ba"))
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	progress = ProgressBar.new()
 	progress.show_percentage = false

@@ -67,7 +67,7 @@ func _ready() -> void:
 	dummy.target = player
 	dummy.z_index = 3
 	add_child(dummy)
-	_world_label("COMBAT DUMMY / J LIGHT / K HEAVY / CTRL DODGE", Vector2(380, 345))
+	_world_label("COMBAT DUMMY / J/LMB LIGHT / K/RMB HEAVY / CTRL DODGE", Vector2(380, 345))
 	_build_parallax()
 	_build_ui()
 	queue_redraw()
@@ -385,7 +385,7 @@ func _build_ui() -> void:
 	root.add_child(title)
 	var help := Label.new()
 	help.position = Vector2(18, 42)
-	help.text = "A/D move & air strafe · Space/W/Up jump · S duck/slide/fast-fall · Shift tap/hold dash · G shaft · T runway · R reset · L level 01 · J light · K heavy · Ctrl dodge · F3 hitboxes"
+	help.text = "A/D move & air strafe · Space/W/Up jump · S duck/slide/fast-fall · Shift tap/hold dash · G shaft · T runway · R reset · L level 01 · J/LMB light · K/RMB heavy · Ctrl dodge · F3 hitboxes"
 	help.add_theme_font_size_override("font_size", 13)
 	help.add_theme_color_override("font_color", Color("#a6bac2"))
 	root.add_child(help)
