@@ -1,0 +1,107 @@
+name: Godot cloud build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: godot-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: 4.7.2
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache engine and web templates
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.local/bin/godot
+            ~/.local/share/godot/export_templates/${{ env.GODOT_VERSION }}.stable
+          key: godot-linux-web-${{ env.GODOT_VERSION }}-v1
+
+      - name: Install pinned Godot and templates
+        if: steps.cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable"
+          prefix="Godot_v${GODOT_VERSION}-stable"
+          temp="$(mktemp -d)"
+          trap 'rm -rf "$temp"' EXIT
+          mkdir -p "$HOME/.local/bin"
+          templates="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$templates"
+          curl -fL --retry 3 "$base/${prefix}_linux.x86_64.zip" -o "$temp/godot.zip"
+          unzip -q "$temp/godot.zip" -d "$temp"
+          install -m 755 "$temp/${prefix}_linux.x86_64" "$HOME/.local/bin/godot"
+          curl -fL --retry 3 "$base/${prefix}_export_templates.tpz" -o "$temp/templates.tpz"
+          unzip -jo "$temp/templates.tpz" 'templates/web_nothreads_release.zip' 'templates/web_nothreads_debug.zip' 'templates/version.txt' -d "$templates"
+
+      - name: Import and validate project
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot="$HOME/.local/bin/godot"
+          "$godot" --version
+          "$godot" --headless --path "$GITHUB_WORKSPACE" --editor --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          "$godot" --headless --path "$GITHUB_WORKSPACE" --quit-after 5 2>&1 | tee "$RUNNER_TEMP/smoke.log"
+          if grep -E 'SCRIPT ERROR:|Parse Error:|^ERROR:' "$RUNNER_TEMP/import.log" "$RUNNER_TEMP/smoke.log"; then
+            exit 1
+          fi
+
+      - name: Export browser build
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/web"
+          mkdir -p "$out"
+          "$HOME/.local/bin/godot" --headless --path "$GITHUB_WORKSPACE" --export-release Web "$out/index.html" 2>&1 | tee "$RUNNER_TEMP/export.log"
+          if grep -E 'SCRIPT ERROR:|^ERROR:' "$RUNNER_TEMP/export.log"; then
+            exit 1
+          fi
+          for extension in html js wasm pck; do test -s "$out/index.$extension"; done
+          touch "$out/.nojekyll"
+          du -h "$out"/*
+
+      - name: Upload downloadable web build
+        uses: actions/upload-artifact@v4
+        with:
+          name: platformer-web
+          path: ${{ runner.temp }}/web
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Prepare Pages deployment
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/web
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy game
+        id: deployment
+        uses: actions/deploy-pages@v4
