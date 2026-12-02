@@ -114,12 +114,12 @@ func _build_ui() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var title := Label.new()
 	title.position = Vector2(18, 14)
-	title.text = "GAMEPLAY LAB / 09 — LOWER MOMENTUM JUMPS"
+	title.text = "GAMEPLAY LAB / 10 — DOUBLE JUMP"
 	title.add_theme_font_size_override("font_size", 20)
 	root.add_child(title)
 	var help := Label.new()
 	help.position = Vector2(18, 42)
-	help.text = "A/D move & wall run · Space/W/Up jump or kick · S fast-fall · G shaft · T runway · R reset"
+	help.text = "A/D move · Space/W/Up jump twice or wall kick · S fast-fall · G shaft · T runway · R reset"
 	help.add_theme_font_size_override("font_size", 13)
 	help.add_theme_color_override("font_color", Color("#a6bac2"))
 	root.add_child(help)
@@ -203,4 +203,4 @@ func _process(_delta: float) -> void:
 		player.camera.reset_smoothing()
 	if Input.is_action_just_pressed("lab_panel"):
 		panel.visible = not panel.visible
-	telemetry.text = "SPEED %4.0f  |  PEAK %4.0f  |  %s  |  CHAIN x%d  |  %s" % [absf(player.velocity.x), player.peak_speed, "GROUND" if player.is_on_floor() else (player.wall_state if not player.wall_state.is_empty() else "AIR"), player.chain, player.hop_feedback]
+	telemetry.text = "SPEED %4.0f  |  PEAK %4.0f  |  %s  |  CHAIN x%d  |  AIR JUMP %d/1  |  %s" % [absf(player.velocity.x), player.peak_speed, "GROUND" if player.is_on_floor() else (player.wall_state if not player.wall_state.is_empty() else "AIR"), player.chain, 1 if player.air_jump_available else 0, player.hop_feedback]

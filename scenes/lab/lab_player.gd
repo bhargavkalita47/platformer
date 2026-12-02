@@ -5,6 +5,7 @@ extends CharacterBody2D
 @export var braking: float = 2800.0
 @export var jump_speed: float = 600.0
 @export var jump_momentum_bonus: float = 0.15
+@export var air_jump_multiplier: float = 0.85
 @export var gravity: float = 2100.0
 @export var fall_multiplier: float = 1.55
 @export var coyote_time: float = 0.10
@@ -30,6 +31,7 @@ var wall_approach_speed: float = 0.0
 var wall_jumps: int = 0
 var wall_state: String = ""
 
+var air_jump_available: bool = true
 var coyote_left: float = 0.0
 var buffer_left: float = 0.0
 var landing_window: float = 0.0
@@ -51,6 +53,7 @@ func _ready() -> void:
 func reset_player() -> void:
 	global_position = spawn_position
 	velocity = Vector2.ZERO
+	air_jump_available = true
 	coyote_left = 0.0
 	buffer_left = 0.0
 	landing_window = 0.0
@@ -97,6 +100,7 @@ func _physics_process(delta: float) -> void:
 	wall_state = ""
 	wall_side = 0 if grounded or wall_lock_left > 0.0 else _find_wall(axis)
 	if grounded:
+		air_jump_available = true
 		wall_climb_left = WALL_CLIMB_TIME
 		climb_wall_side = 0
 		wall_grace_left = 0.0
@@ -164,6 +168,9 @@ func _physics_process(delta: float) -> void:
 		landing_elapsed = 10.0
 		air_time = 0.0
 		jumps += 1
+	elif jump_pressed and air_jump_available and not _landing_imminent():
+		# Do not consume a second jump for a near-landing buffered bunny-hop input.
+		_air_jump()
 	var incoming_x := velocity.x
 	move_and_slide()
 	if not is_on_floor() and is_on_wall() and wall_lock_left <= 0.0:
@@ -171,6 +178,7 @@ func _physics_process(delta: float) -> void:
 		if hit_side != 0:
 			_remember_wall(hit_side, absf(incoming_x))
 	if not grounded and is_on_floor():
+		air_jump_available = true
 		if air_time >= 0.10:
 			landing_window = LAND_CHAIN_WINDOW
 			landing_elapsed = 0.0
@@ -183,6 +191,30 @@ func _physics_process(delta: float) -> void:
 	if global_position.y > 740.0:
 		reset_player()
 	queue_redraw()
+
+func _landing_imminent() -> bool:
+	if velocity.y <= 0.0 or jump_buffer <= 0.0:
+		return false
+	# Preserve the existing landing buffer when a floor is within the next buffer window.
+	var gravity_scale := fall_multiplier
+	if Input.is_action_pressed("lab_down"):
+		gravity_scale *= 2.0
+	var distance := velocity.y * jump_buffer + 0.5 * gravity * gravity_scale * jump_buffer * jump_buffer
+	var collision := KinematicCollision2D.new()
+	var motion := Vector2(velocity.x * jump_buffer, distance)
+	if test_move(global_transform, motion, collision):
+		return collision.get_normal().dot(Vector2.UP) >= cos(floor_max_angle)
+	return false
+
+func _air_jump() -> void:
+	air_jump_available = false
+	velocity.y = -_jump_launch_speed(absf(velocity.x)) * air_jump_multiplier
+	coyote_left = 0.0
+	buffer_left = 0.0
+	landing_window = 0.0
+	landing_elapsed = 10.0
+	jumps += 1
+	hop_feedback = "DOUBLE JUMP"
 
 func _find_wall(axis: float) -> int:
 	# Probe both sides; a small distance makes contact forgiving even after velocity is zeroed.

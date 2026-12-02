@@ -39,3 +39,7 @@ Base launch strength 800, with a linear bonus of up to 20% at the existing maxim
 ## Iteration 09 — lower jump arcs
 
 Reduce base jump strength from 800 to 600 and maximum momentum bonus from 20% to 15%. At default gravity 2100, ideal continuous-physics apex heights are about 86 px stationary, 104 px at full run speed and 113 px at max chained speed. Fixed-input jumps remain in effect; no hold/release modulation. Wall kick uses the same momentum-scaled launch function and existing 0.96 factor. Contextual climb, horizontal physics and timing-based bunny hops are unchanged. Values remain provisional for playtesting.
+
+## Iteration 10 — double jump
+
+A fresh jump press in the air grants one extra jump per airtime, recharged on ground contact or reset. Wall kick and grounded/coyote jumps take precedence. The air jump sets vertical launch speed to 85% of the momentum-scaled normal jump, preserving horizontal velocity and existing chain state. No hold-repeat. A descending press with a predicted floor collision within the ordinary jump-buffer interval is reserved for a landing jump instead of consuming the extra jump; actual bunny-hop timing still uses the stricter existing window. Wall kicks do not recharge the air jump. HUD displays air jump availability. Base jump 600, speed bonus 15%, gravity and other movement unchanged.
