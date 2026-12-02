@@ -1,13 +1,13 @@
 extends CharacterBody2D
 
-@export var max_speed: float = 245.0
-@export var acceleration: float = 1800.0
-@export var braking: float = 2200.0
-@export var jump_speed: float = 390.0
-@export var gravity: float = 1050.0
-@export var fall_multiplier: float = 1.45
+@export var max_speed: float = 365.0
+@export var acceleration: float = 10000.0
+@export var braking: float = 14000.0
+@export var jump_speed: float = 540.0
+@export var gravity: float = 1900.0
+@export var fall_multiplier: float = 1.55
 @export var coyote_time: float = 0.10
-@export var jump_buffer: float = 0.12
+@export var jump_buffer: float = 0.10
 
 var coyote_left: float = 0.0
 var buffer_left: float = 0.0
@@ -36,12 +36,24 @@ func _physics_process(delta: float) -> void:
 	var axis := Input.get_axis("lab_left", "lab_right")
 	if not is_zero_approx(axis):
 		facing = signf(axis)
-	var rate := acceleration if not is_zero_approx(axis) else braking
+	# Strong ground and air control. Reversals are deliberately faster than acceleration.
+	var rate := braking if is_zero_approx(axis) else acceleration
+	if not grounded:
+		rate *= 0.82
+	if not is_zero_approx(axis) and velocity.x * axis < 0.0:
+		rate = maxf(rate, acceleration * 1.8)
 	velocity.x = move_toward(velocity.x, axis * max_speed, rate * delta)
 	if not grounded:
-		velocity.y = minf(velocity.y + gravity * (fall_multiplier if velocity.y > 0.0 else 1.0) * delta, 950.0)
+		var gravity_scale := fall_multiplier if velocity.y > 0.0 else 1.0
+		var fall_cap := 1200.0
+		# Intentional fast-fall, only once descending; never cancels the ascent.
+		if velocity.y >= 0.0 and Input.is_action_pressed("lab_down"):
+			gravity_scale *= 2.0
+			fall_cap = 1600.0
+			velocity.y = maxf(velocity.y, 420.0)
+		velocity.y = minf(velocity.y + gravity * gravity_scale * delta, fall_cap)
 	if (jump_pressed or buffer_left > 0.0) and (grounded or coyote_left > 0.0):
-		velocity.y = -jump_speed
+		velocity.y = -jump_speed if Input.is_action_pressed("lab_jump") else -jump_speed * 0.42
 		coyote_left = 0.0
 		buffer_left = 0.0
 		jumps += 1

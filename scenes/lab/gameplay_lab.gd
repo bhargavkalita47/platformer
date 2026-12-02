@@ -13,6 +13,7 @@ func _enter_tree() -> void:
 	_bind_action("lab_left", [KEY_A, KEY_LEFT])
 	_bind_action("lab_right", [KEY_D, KEY_RIGHT])
 	_bind_action("lab_jump", [KEY_SPACE, KEY_W, KEY_UP])
+	_bind_action("lab_down", [KEY_S, KEY_DOWN])
 	_bind_action("lab_reset", [KEY_R])
 	_bind_action("lab_panel", [KEY_TAB])
 
@@ -100,12 +101,12 @@ func _build_ui() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var title := Label.new()
 	title.position = Vector2(18, 14)
-	title.text = "GAMEPLAY LAB / 01"
+	title.text = "GAMEPLAY LAB / 02 — SNAPPY"
 	title.add_theme_font_size_override("font_size", 20)
 	root.add_child(title)
 	var help := Label.new()
 	help.position = Vector2(18, 42)
-	help.text = "A / D or arrows · Space / W / Up jump · R reset · Tab tuning"
+	help.text = "A/D move · Space jump · S/Down fast-fall · R reset · Tab tuning"
 	help.add_theme_font_size_override("font_size", 13)
 	help.add_theme_color_override("font_color", Color("#a6bac2"))
 	root.add_child(help)
@@ -133,11 +134,11 @@ func _build_ui() -> void:
 	var heading := Label.new()
 	heading.text = "LIVE PHYSICS TUNING"
 	list.add_child(heading)
-	_add_slider(list, "max_speed", "Speed", 120, 420, 5)
-	_add_slider(list, "acceleration", "Acceleration", 400, 4000, 50)
-	_add_slider(list, "braking", "Braking", 400, 4000, 50)
-	_add_slider(list, "jump_speed", "Jump strength", 250, 600, 5)
-	_add_slider(list, "gravity", "Gravity", 500, 2000, 25)
+	_add_slider(list, "max_speed", "Speed", 120, 600, 5)
+	_add_slider(list, "acceleration", "Acceleration", 400, 20000, 100)
+	_add_slider(list, "braking", "Braking", 400, 24000, 100)
+	_add_slider(list, "jump_speed", "Jump strength", 250, 850, 5)
+	_add_slider(list, "gravity", "Gravity", 500, 3500, 25)
 	_add_slider(list, "fall_multiplier", "Fall gravity", 1, 2.5, 0.05)
 	_add_slider(list, "coyote_time", "Coyote time (s)", 0, 0.25, 0.01)
 	_add_slider(list, "jump_buffer", "Jump buffer (s)", 0, 0.25, 0.01)
