@@ -70,6 +70,8 @@ func _build_world() -> void:
 	_world_label("06 / ASCENT", Vector2(1840, 215))
 	_world_label("07 / MOMENTUM RUNWAY — TIME JUMP ON LANDING", Vector2(2660, 405))
 	_world_label("08 / MAXIMUM SPEED TEST", Vector2(5100, 405))
+	_platform(Rect2(6250, 408, 160, 28))
+	_world_label("10 / LOW CLEARANCE — SLIDE OR DUCK", Vector2(6050, 375))
 
 func _platform(rect: Rect2) -> void:
 	var body := StaticBody2D.new()
@@ -114,12 +116,12 @@ func _build_ui() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var title := Label.new()
 	title.position = Vector2(18, 14)
-	title.text = "GAMEPLAY LAB / 10 — DOUBLE JUMP"
+	title.text = "GAMEPLAY LAB / 11 — CROUCH & SLIDE"
 	title.add_theme_font_size_override("font_size", 20)
 	root.add_child(title)
 	var help := Label.new()
 	help.position = Vector2(18, 42)
-	help.text = "A/D move · Space/W/Up jump twice or wall kick · S fast-fall · G shaft · T runway · R reset"
+	help.text = "A/D move · Space/W/Up jump · S duck/slide/fast-fall · G shaft · T runway · R reset"
 	help.add_theme_font_size_override("font_size", 13)
 	help.add_theme_color_override("font_color", Color("#a6bac2"))
 	root.add_child(help)
@@ -150,6 +152,7 @@ func _build_ui() -> void:
 	_add_slider(list, "max_speed", "Run speed", 120, 850, 5)
 	_add_slider(list, "acceleration", "Acceleration", 400, 20000, 100)
 	_add_slider(list, "braking", "Ground braking", 400, 24000, 100)
+	_add_slider(list, "slide_friction", "Slide friction", 300, 2200, 25)
 	_add_slider(list, "jump_speed", "Base jump strength", 250, 1400, 5)
 	_add_slider(list, "jump_momentum_bonus", "Jump speed bonus", 0, 0.4, 0.01)
 	_add_slider(list, "gravity", "Gravity", 500, 3500, 25)
@@ -203,4 +206,4 @@ func _process(_delta: float) -> void:
 		player.camera.reset_smoothing()
 	if Input.is_action_just_pressed("lab_panel"):
 		panel.visible = not panel.visible
-	telemetry.text = "SPEED %4.0f  |  PEAK %4.0f  |  %s  |  CHAIN x%d  |  AIR JUMP %d/1  |  %s" % [absf(player.velocity.x), player.peak_speed, "GROUND" if player.is_on_floor() else (player.wall_state if not player.wall_state.is_empty() else "AIR"), player.chain, 1 if player.air_jump_available else 0, player.hop_feedback]
+	telemetry.text = "SPEED %4.0f  |  PEAK %4.0f  |  %s  |  CHAIN x%d  |  AIR JUMP %d/1  |  %s  |  SLIDE %.0f px" % [absf(player.velocity.x), player.peak_speed, ("SLIDE" if player.sliding else ("DUCK" if player.crouched else "GROUND")) if player.is_on_floor() else (player.wall_state if not player.wall_state.is_empty() else "AIR"), player.chain, 1 if player.air_jump_available else 0, player.hop_feedback, player.slide_distance]

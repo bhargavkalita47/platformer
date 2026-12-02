@@ -6,6 +6,7 @@ extends CharacterBody2D
 @export var jump_speed: float = 600.0
 @export var jump_momentum_bonus: float = 0.15
 @export var air_jump_multiplier: float = 0.85
+@export var slide_friction: float = 850.0
 @export var gravity: float = 2100.0
 @export var fall_multiplier: float = 1.55
 @export var coyote_time: float = 0.10
@@ -20,6 +21,19 @@ const WALL_KICK_LOCK: float = 0.14
 const WALL_CLIMB_TIME: float = 0.38
 const WALL_CLIMB_SPEED: float = 470.0
 const WALL_SLIDE_SPEED: float = 150.0
+const SLIDE_MIN_ENTRY: float = 100.0
+const SLIDE_STOP_SPEED: float = 30.0
+const CROUCH_SPEED: float = 95.0
+const STAND_HEIGHT: float = 36.0
+const CROUCH_HEIGHT: float = 18.0
+
+var crouched: bool = false
+var sliding: bool = false
+var down_ground_latched: bool = false
+var slide_distance: float = 0.0
+var slide_start_speed: float = 0.0
+var standing_probe := RectangleShape2D.new()
+@onready var body_shape: CollisionShape2D = $CollisionShape2D
 
 var wall_side: int = 0
 var last_wall_side: int = 0
@@ -49,10 +63,18 @@ var spawn_position: Vector2
 
 func _ready() -> void:
 	spawn_position = global_position
+	body_shape.shape = body_shape.shape.duplicate() as RectangleShape2D
+	# Slight inset avoids counting the floor or a touching side wall as overhead.
+	standing_probe.size = Vector2(19.0, 35.0)
 
 func reset_player() -> void:
 	global_position = spawn_position
 	velocity = Vector2.ZERO
+	_set_crouched(false)
+	sliding = false
+	down_ground_latched = false
+	slide_distance = 0.0
+	slide_start_speed = 0.0
 	air_jump_available = true
 	coyote_left = 0.0
 	buffer_left = 0.0
@@ -108,8 +130,18 @@ func _physics_process(delta: float) -> void:
 		wall_jumps = 0
 	elif wall_side != 0:
 		_remember_wall(wall_side, absf(velocity.x))
+	var down_held := Input.is_action_pressed("lab_down")
+	var slide_takeoff := sliding
+	if grounded:
+		_update_ground_posture(down_held, axis, delta)
+	else:
+		sliding = false
+		down_ground_latched = false
+		if crouched and _can_stand():
+			_set_crouched(false)
 	if wall_lock_left <= 0.0:
-		_update_horizontal(axis, grounded, delta)
+		if not grounded or not crouched:
+			_update_horizontal(axis, grounded, delta)
 	else:
 		facing = signf(velocity.x) if not is_zero_approx(velocity.x) else facing
 	if grounded and landing_window <= 0.0:
@@ -142,7 +174,10 @@ func _physics_process(delta: float) -> void:
 	var can_wall_kick := not grounded and wall_lock_left <= 0.0 and wall_grace_left > 0.0 and last_wall_side != 0
 	if wants_jump and can_wall_kick:
 		_wall_kick()
-	elif wants_jump and (grounded or coyote_left > 0.0):
+	elif wants_jump and (grounded or coyote_left > 0.0) and (not crouched or _can_stand()):
+		var preserve_slide := sliding or slide_takeoff
+		_set_crouched(false)
+		sliding = false
 		var timing_offset := landing_elapsed - jump_press_age
 		var timed_hop := grounded and landing_elapsed <= 0.25 and timing_offset >= -HOP_EARLY_WINDOW - 0.0001 and timing_offset <= LAND_CHAIN_WINDOW + 0.0001
 		var moving_forward := velocity.x * axis > 0.0 and absf(velocity.x) >= max_speed * 0.70
@@ -159,7 +194,7 @@ func _physics_process(delta: float) -> void:
 					hop_feedback = "NEED SPEED"
 			else:
 				hop_feedback = "NORMAL JUMP"
-			if absf(velocity.x) > max_speed:
+			if not preserve_slide and absf(velocity.x) > max_speed:
 				velocity.x = signf(velocity.x) * max_speed
 		velocity.y = -_jump_launch_speed(absf(velocity.x))
 		coyote_left = 0.0
@@ -168,11 +203,16 @@ func _physics_process(delta: float) -> void:
 		landing_elapsed = 10.0
 		air_time = 0.0
 		jumps += 1
-	elif jump_pressed and air_jump_available and not _landing_imminent():
+	elif not grounded and jump_pressed and air_jump_available and not _landing_imminent():
 		# Do not consume a second jump for a near-landing buffered bunny-hop input.
 		_air_jump()
 	var incoming_x := velocity.x
+	var before_move := global_position.x
 	move_and_slide()
+	if sliding:
+		slide_distance += absf(global_position.x - before_move)
+		if is_on_wall() or not is_on_floor():
+			sliding = false
 	if not is_on_floor() and is_on_wall() and wall_lock_left <= 0.0:
 		var hit_side := -int(signf(get_wall_normal().x))
 		if hit_side != 0:
@@ -191,6 +231,55 @@ func _physics_process(delta: float) -> void:
 	if global_position.y > 740.0:
 		reset_player()
 	queue_redraw()
+
+func _can_stand() -> bool:
+	if not crouched:
+		return true
+	var query := PhysicsShapeQueryParameters2D.new()
+	query.shape = standing_probe
+	query.transform = global_transform
+	query.collision_mask = collision_mask
+	query.exclude = [get_rid()]
+	query.collide_with_areas = false
+	query.collide_with_bodies = true
+	return get_world_2d().direct_space_state.intersect_shape(query, 1).is_empty()
+
+func _set_crouched(value: bool) -> void:
+	if crouched == value:
+		return
+	crouched = value
+	var shape := body_shape.shape as RectangleShape2D
+	shape.size = Vector2(20.0, CROUCH_HEIGHT if value else STAND_HEIGHT)
+	body_shape.position.y = (STAND_HEIGHT - CROUCH_HEIGHT) * 0.5 if value else 0.0
+
+func _update_ground_posture(down_held: bool, axis: float, delta: float) -> void:
+	if down_held and not down_ground_latched:
+		down_ground_latched = true
+		_set_crouched(true)
+		if absf(velocity.x) >= SLIDE_MIN_ENTRY:
+			sliding = true
+			slide_start_speed = absf(velocity.x)
+			slide_distance = 0.0
+	if not down_held:
+		down_ground_latched = false
+		if _can_stand():
+			sliding = false
+			_set_crouched(false)
+			return
+	# Stay crouched when blocked overhead, even after releasing down.
+	if not crouched:
+		return
+	if sliding:
+		# Friction, not a timer, determines distance. No extra speed on entry.
+		var opposing := axis * velocity.x < 0.0
+		var friction := slide_friction * (2.5 if opposing else 1.0)
+		velocity.x = move_toward(velocity.x, 0.0, friction * delta)
+		if absf(velocity.x) <= SLIDE_STOP_SPEED:
+			sliding = false
+			velocity.x = 0.0
+	else:
+		# Slow crawl allows escape from low passages without generating slide speed.
+		velocity.x = move_toward(velocity.x, axis * CROUCH_SPEED, braking * delta)
 
 func _landing_imminent() -> bool:
 	if velocity.y <= 0.0 or jump_buffer <= 0.0:
@@ -295,7 +384,9 @@ func _draw() -> void:
 			draw_line(start, start - Vector2(travel * (8.0 + strength * 12.0), 0.0), Color(0.43, 0.73, 0.66, (strength - 0.45) * 0.45 / i), 2.0)
 	if wall_state == "CLIMB" or wall_state == "WALL SLIDE":
 		draw_line(Vector2(wall_side * 13, -18), Vector2(wall_side * 13, 18), Color("#f1c77c"), 3.0)
-	draw_rect(Rect2(-10, -18, 20, 36), Color("#d5e3d9"))
-	draw_rect(Rect2(-10, -18, 20, 5), Color("#6ebba8") if chain == 0 else Color("#f1c77c"))
-	draw_rect(Rect2(4 * facing - 3, -10, 6, 5), Color("#263841"))
+	var top := 0.0 if crouched else -18.0
+	var height := CROUCH_HEIGHT if crouched else STAND_HEIGHT
+	draw_rect(Rect2(-10, top, 20, height), Color("#d5e3d9"))
+	draw_rect(Rect2(-10, top, 20, 5), Color("#f1c77c") if sliding or chain > 0 else Color("#6ebba8"))
+	draw_rect(Rect2(4 * facing - 3, top + 8.0, 6, 5), Color("#263841"))
 	draw_rect(Rect2(-10, 15, 20, 3), Color("#6ebba8"))
