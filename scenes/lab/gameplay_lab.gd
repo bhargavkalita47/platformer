@@ -115,7 +115,7 @@ func _build_ui() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var title := Label.new()
 	title.position = Vector2(18, 14)
-	title.text = "GAMEPLAY LAB / 19 — WALL MOMENTUM"
+	title.text = "GAMEPLAY LAB / 20 — PRECISION LANDING"
 	title.add_theme_font_size_override("font_size", 20)
 	root.add_child(title)
 	var help := Label.new()
@@ -160,6 +160,7 @@ func _build_ui() -> void:
 	_add_slider(list, "braking", "Ground braking", 400, 24000, 100)
 	_add_slider(list, "air_acceleration", "Air acceleration", 500, 15000, 100)
 	_add_slider(list, "air_turn_acceleration", "Air turn strength", 500, 20000, 100)
+	_add_slider(list, "precision_braking", "Landing brake", 1000, 24000, 100)
 	_add_slider(list, "slide_friction", "Slide friction", 300, 2200, 25)
 	_add_slider(list, "jump_speed", "Base jump strength", 250, 1400, 5)
 	_add_slider(list, "wall_jump_speed", "Wall jump strength", 400, 1400, 5)
@@ -216,4 +217,4 @@ func _process(_delta: float) -> void:
 		player.camera.reset_smoothing()
 	if Input.is_action_just_pressed("lab_panel"):
 		panel.visible = not panel.visible
-	telemetry.text = "SPEED %4.0f  |  PEAK %4.0f  |  %s  |  CHAIN x%d  |  WALL x%d  |  AIR JUMP %d/1  |  %s  |  SLIDE %.0f px" % [absf(player.velocity.x), player.peak_speed, ("SLIDE" if player.sliding else ("DUCK" if player.crouched else "GROUND")) if player.is_on_floor() else (player.wall_state if not player.wall_state.is_empty() else "AIR"), player.chain, player.wall_chain, 1 if player.air_jump_available else 0, player.hop_feedback, player.slide_distance]
+	telemetry.text = "SPEED %4.0f  |  PEAK %4.0f  |  %s  |  CHAIN x%d  |  WALL x%d  |  AIR JUMP %d/1  |  %s  |  SLIDE %.0f px" % [absf(player.velocity.x), player.peak_speed, ("SLIDE" if player.sliding else ("DUCK" if player.crouched else "GROUND")) if player.is_on_floor() else (player.wall_state if not player.wall_state.is_empty() else ("AIR BRAKE" if player.precision_active else "AIR")), player.chain, player.wall_chain, 1 if player.air_jump_available else 0, player.hop_feedback, player.slide_distance]

@@ -5,6 +5,7 @@ extends CharacterBody2D
 @export var braking: float = 6000.0
 @export var air_acceleration: float = 5200.0
 @export var air_turn_acceleration: float = 9000.0
+@export var precision_braking: float = 14000.0
 @export var jump_speed: float = 600.0
 @export var wall_jump_speed: float = 760.0
 @export var wall_climb_speed: float = 320.0
@@ -21,6 +22,9 @@ const LAND_CHAIN_WINDOW: float = 0.067
 const BOOST_LIMIT_RATIO: float = 1.50
 const AIR_STRAFE_LIMIT_RATIO: float = 1.10
 const AIR_DRAG: float = 60.0
+const PRECISION_PROBE_DEPTH: float = 120.0
+const PRECISION_LEDGE_HALF_WIDTH: float = 45.0
+const PRECISION_LANDING_TIME: float = 0.16
 const BOOST_PER_HOP: float = 85.0
 const WALL_GRACE: float = 0.09
 const WALL_HOP_EARLY: float = 0.050
@@ -60,6 +64,7 @@ var wall_contact_side: int = 0
 var wall_contact_age: float = 10.0
 var previous_kick_side: int = 0
 
+var precision_active: bool = false
 var air_jump_available: bool = true
 var coyote_left: float = 0.0
 var buffer_left: float = 0.0
@@ -91,6 +96,7 @@ func reset_player() -> void:
 	slide_distance = 0.0
 	slide_start_speed = 0.0
 	air_jump_available = true
+	precision_active = false
 	coyote_left = 0.0
 	buffer_left = 0.0
 	landing_window = 0.0
@@ -124,6 +130,7 @@ func _physics_process(delta: float) -> void:
 		queue_redraw()
 		return
 	var grounded := is_on_floor()
+	precision_active = false
 	coyote_left = coyote_time if grounded else maxf(0.0, coyote_left - delta)
 	buffer_left = maxf(0.0, buffer_left - delta)
 	landing_window = maxf(0.0, landing_window - delta)
@@ -429,7 +436,11 @@ func _update_horizontal(axis: float, grounded: bool, delta: float) -> void:
 		_update_air_strafe(axis, delta)
 		return
 	if is_zero_approx(axis):
-		velocity.x = move_toward(velocity.x, 0.0, braking * delta)
+		var stop_rate := braking
+		if landing_elapsed <= PRECISION_LANDING_TIME and _on_narrow_surface():
+			stop_rate = maxf(braking, precision_braking)
+			precision_active = true
+		velocity.x = move_toward(velocity.x, 0.0, stop_rate * delta)
 		return
 	var direction := signf(axis)
 	if velocity.x * direction < 0.0:
@@ -445,7 +456,11 @@ func _update_horizontal(axis: float, grounded: bool, delta: float) -> void:
 func _update_air_strafe(axis: float, delta: float) -> void:
 	# Side-view adaptation: A/D controls air acceleration, not a teleport or extra jump.
 	if is_zero_approx(axis):
-		velocity.x = move_toward(velocity.x, 0.0, AIR_DRAG * delta)
+		var stop_rate := AIR_DRAG
+		if velocity.y >= 0.0 and wall_side == 0 and not Input.is_action_pressed("lab_down") and _precision_surface_ahead():
+			stop_rate = maxf(AIR_DRAG, precision_braking)
+			precision_active = true
+		velocity.x = move_toward(velocity.x, 0.0, stop_rate * delta)
 		return
 	var direction := signf(axis)
 	var target := max_speed * AIR_STRAFE_LIMIT_RATIO
@@ -463,6 +478,35 @@ func _update_air_strafe(axis: float, delta: float) -> void:
 		velocity.x = move_toward(velocity.x, direction * target, air_acceleration * delta)
 	# Matching the current direction preserves speed above the strafe cap from hops/kicks.
 	velocity.x = clampf(velocity.x, -hard_cap, hard_cap)
+
+func _floor_probe(x_offset: float, depth: float) -> Dictionary:
+	# Only actual upward-facing collision surfaces count. No synthetic platforms.
+	var origin := global_position + Vector2(x_offset, 14.0)
+	var query := PhysicsRayQueryParameters2D.create(origin, origin + Vector2(0.0, depth), collision_mask, [get_rid()])
+	var hit := get_world_2d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return {}
+	var normal: Vector2 = hit["normal"]
+	if normal.dot(Vector2.UP) < cos(floor_max_angle):
+		return {}
+	return hit
+
+func _precision_surface_ahead() -> bool:
+	if absf(velocity.x) < 1.0:
+		return false
+	if not _floor_probe(0.0, PRECISION_PROBE_DEPTH).is_empty():
+		return true
+	# Look only as far as the actual braking distance; never pull toward the surface.
+	var stop_distance := velocity.x * absf(velocity.x) / (2.0 * maxf(precision_braking, 1.0))
+	return not _floor_probe(stop_distance, PRECISION_PROBE_DEPTH).is_empty()
+
+func _on_narrow_surface() -> bool:
+	var center := _floor_probe(0.0, 10.0)
+	if center.is_empty():
+		return false
+	var left := _floor_probe(-PRECISION_LEDGE_HALF_WIDTH, 10.0)
+	var right := _floor_probe(PRECISION_LEDGE_HALF_WIDTH, 10.0)
+	return left.is_empty() or right.is_empty()
 
 func _draw() -> void:
 	# Placeholder speed feedback; collision body stays unchanged.
