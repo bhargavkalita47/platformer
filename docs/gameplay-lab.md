@@ -147,3 +147,7 @@ Narrow the tutorial and canyon beginner gap from 150 to 110 px, canyon rhythm 19
 ## Iteration 35 — softer wall fatigue
 
 Increase fatigue duration from 1.8 to 3.5 s, with 0.65 s of full grip at the default duration (scaled for short slider settings) and quadratic ease-in thereafter. Reduce initial wall-hug descent from 65 to 45 px/s and exhausted descent cap from 260 to 175 px/s. Existing recovery-hop ceiling still drifts downward at 30 px/s, and repeated wall hops cannot replenish grip. Alternating full kicks or ground contact reset fatigue as before. No change to wall gap geometry, kick strength, dash, or other physics. Values are provisional playtest defaults.
+
+## Iteration 36 — action camera
+
+Camera-only presentation pass. Nonlinear horizontal velocity lead up to 220 px (250 during dash), vertical lead follows rise and fall, with reduced lead at wall contact. Dynamic zoom out at speed (approximately 0.90 at high run momentum, 0.835 during peak dash burst), zoom in to 1.045–1.06 during charge, smooth asymmetric response/recovery. Small deterministic dash recoil and landing impact, not random shake. Physics-tick camera update, smoothing speed 16, world limits preserved; offset/zoom/follow state reset on checkpoint travel or respawn. Intensity slider 0–1.5, 0 disables added lead/zoom/impulses (standard camera smoothing remains). No controller or world geometry changes. Motion comfort and framing require browser playtesting; numbers are provisional.

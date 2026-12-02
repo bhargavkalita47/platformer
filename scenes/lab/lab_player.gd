@@ -1,6 +1,7 @@
 extends CharacterBody2D
 
 @export var max_speed: float = 600.0
+@export var camera_intensity: float = 1.0
 @export var acceleration: float = 5000.0
 @export var braking: float = 6000.0
 @export var air_acceleration: float = 7200.0
@@ -139,6 +140,14 @@ var chain: int = 0
 var peak_speed: float = 0.0
 var spawn_position: Vector2
 
+# Presentation only: these values never feed back into player physics.
+const CAMERA_REST_OFFSET := Vector2(0.0, -95.0)
+var camera_impulse := Vector2.ZERO
+var camera_dash_burst: float = 0.0
+var camera_previous_velocity := Vector2.ZERO
+var camera_was_grounded: bool = false
+var camera_was_dashing: bool = false
+var camera_was_dash_jumping: bool = false
 @onready var camera: Camera2D = $Camera2D
 
 func _ready() -> void:
@@ -213,8 +222,7 @@ func reset_player() -> void:
 	wall_arc_active = false
 	wall_ignore_toward = false
 	wall_state = ""
-	camera.position.x = 0.0
-	camera.reset_smoothing()
+	_reset_camera_feedback()
 
 func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("lab_reset"):
@@ -695,14 +703,85 @@ func _finish_dash(completed: bool) -> void:
 	velocity.x = clampf(velocity.x, -max_speed * BOOST_LIMIT_RATIO, max_speed * BOOST_LIMIT_RATIO)
 	wall_state = ""
 
+func _reset_camera_feedback() -> void:
+	camera_impulse = Vector2.ZERO
+	camera_dash_burst = 0.0
+	camera_previous_velocity = Vector2.ZERO
+	camera_was_grounded = false
+	camera_was_dashing = false
+	camera_was_dash_jumping = false
+	camera.position = CAMERA_REST_OFFSET
+	camera.offset = Vector2.ZERO
+	camera.zoom = Vector2.ONE
+	camera.reset_smoothing()
+	camera.force_update_scroll()
+
 func _update_camera_and_feedback(delta: float) -> void:
 	peak_speed = maxf(peak_speed, absf(velocity.x))
-	var look_ahead := clampf(velocity.x * 0.20, -120.0, 120.0)
-	camera.position.x = lerpf(camera.position.x, look_ahead, 1.0 - exp(-9.0 * delta))
 	var fall_limit := 2480.0 if global_position.x >= 26400.0 else 740.0
 	if global_position.y > fall_limit:
 		reset_player()
+		queue_redraw()
+		return
+	_update_action_camera(delta)
 	queue_redraw()
+
+func _update_action_camera(delta: float) -> void:
+	var grounded := is_on_floor()
+	var dashing := absf(velocity.x) >= 1.0 and dash_left > 0.0 and dash_windup_left <= 0.0
+	var charging := dash_windup_left > 0.0
+	var intensity := clampf(camera_intensity, 0.0, 1.5)
+	var speed_ratio := clampf(absf(velocity.x) / maxf(max_speed, 1.0), 0.0, 2.0)
+	var motion_weight := smoothstep(0.0, 1.5, speed_ratio)
+
+	# Directional lead grows nonlinearly with speed, but leaves room for the player.
+	var lead_x := signf(velocity.x) * lerpf(0.0, 220.0, motion_weight)
+	if dashing:
+		lead_x = dash_direction * 250.0
+	var lead_y := 0.0 if grounded else clampf(velocity.y * 0.16, -105.0, 180.0)
+	if charging:
+		lead_x = dash_direction * 45.0
+		lead_y = 0.0
+	# Tighter framing on a wall, rather than pulling the camera into the wall.
+	if wall_side != 0 and not dashing:
+		lead_x *= 0.25
+		lead_y *= 0.60
+
+	# Short deterministic kicks, no constant random shake.
+	var dash_started := dashing and (not camera_was_dashing or dash_elapsed <= delta + 0.0001)
+	if dash_started or (dash_jump_flight and not camera_was_dash_jumping):
+		camera_dash_burst = 1.0
+		camera_impulse.x = clampf(camera_impulse.x - signf(velocity.x) * 18.0, -24.0, 24.0)
+	if grounded and not camera_was_grounded and camera_previous_velocity.y > 350.0:
+		camera_impulse.y = minf(camera_previous_velocity.y * 0.012, 14.0)
+	camera_impulse = camera_impulse.lerp(Vector2.ZERO, 1.0 - exp(-14.0 * delta))
+	camera_dash_burst = move_toward(camera_dash_burst, 0.0, delta * 3.8)
+
+	# Frame the direction of movement with a quick response and softer settle.
+	var target := CAMERA_REST_OFFSET + Vector2(lead_x, lead_y) * intensity
+	var follow_x := 10.0 if absf(lead_x) > 10.0 else 5.5
+	var follow_y := 8.0 if not grounded else 6.0
+	camera.position.x = lerpf(camera.position.x, target.x, 1.0 - exp(-follow_x * delta))
+	camera.position.y = lerpf(camera.position.y, target.y, 1.0 - exp(-follow_y * delta))
+
+	# Pull out at speed, compress briefly during charge, and recover smoothly.
+	var zoom_delta := -0.10 * motion_weight
+	if not grounded and velocity.y > 550.0:
+		zoom_delta -= 0.035 * smoothstep(550.0, 1400.0, velocity.y)
+	if dashing:
+		zoom_delta = minf(zoom_delta, -0.13)
+	zoom_delta -= 0.035 * camera_dash_burst
+	if charging:
+		zoom_delta = 0.045 + 0.015 * dash_charge_ratio
+	var target_zoom := clampf(1.0 + zoom_delta * intensity, 0.80, 1.09)
+	var zoom_rate := 10.0 if charging or target_zoom < camera.zoom.x else 4.5
+	var next_zoom := lerpf(camera.zoom.x, target_zoom, 1.0 - exp(-zoom_rate * delta))
+	camera.zoom = Vector2.ONE * next_zoom
+	camera.offset = camera_impulse * intensity
+	camera_was_grounded = grounded
+	camera_was_dashing = dashing
+	camera_was_dash_jumping = dash_jump_flight
+	camera_previous_velocity = velocity
 
 func _can_stand() -> bool:
 	if not crouched:

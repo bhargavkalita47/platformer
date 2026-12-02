@@ -352,7 +352,7 @@ func _build_ui() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var title := Label.new()
 	title.position = Vector2(18, 14)
-	title.text = "GAMEPLAY LAB / 35 — SOFTER WALL FATIGUE"
+	title.text = "GAMEPLAY LAB / 36 — ACTION CAMERA"
 	title.add_theme_font_size_override("font_size", 20)
 	root.add_child(title)
 	var help := Label.new()
@@ -414,6 +414,7 @@ func _build_ui() -> void:
 	var heading := Label.new()
 	heading.text = "LIVE PHYSICS TUNING"
 	list.add_child(heading)
+	_add_slider(list, "camera_intensity", "Action camera intensity", 0, 1.5, 0.05)
 	_add_slider(list, "max_speed", "Run speed", 120, 850, 5)
 	_add_slider(list, "acceleration", "Acceleration", 400, 20000, 100)
 	_add_slider(list, "braking", "Ground braking", 400, 24000, 100)

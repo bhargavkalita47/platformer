@@ -19,4 +19,5 @@ limit_top = -2850
 limit_right = 31000
 limit_bottom = 2350
 position_smoothing_enabled = true
-position_smoothing_speed = 13.0
+position_smoothing_speed = 16.0
+process_callback = 0
