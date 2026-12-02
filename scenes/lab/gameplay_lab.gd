@@ -8,7 +8,7 @@ const FLOOR_Y = 460
 const STATIONS = [
 	{"name": "01 / Foundation", "spawn": Vector2(100, 442)},
 	{"name": "02 / Momentum runway", "spawn": Vector2(2700, 442)},
-	{"name": "03 / Original wall shaft", "spawn": Vector2(7165, 442)},
+	{"name": "03 / Wall-hop tutorial", "spawn": Vector2(6660, 442)},
 	{"name": "04 / Gap gauntlet", "spawn": Vector2(8000, 442)},
 	{"name": "05 / Precision platforms", "spawn": Vector2(11620, 442)},
 	{"name": "06 / Slide tunnels", "spawn": Vector2(14200, 442)},
@@ -76,13 +76,7 @@ func _build_world() -> void:
 	_platform(Rect2(2290, 235, 160, 18))
 	_platform(Rect2(-30, -40, 30, 590))
 	_platform(Rect2(WORLD_WIDTH, WORLD_TOP, 30, WORLD_BOTTOM - WORLD_TOP))
-	# A separate vertical station, with 230 px between the climbable inner faces.
-	_platform(Rect2(6980, -700, 70, 1160))
-	_platform(Rect2(7280, -850, 70, 1310))
-	_world_label("09 / WALL SHAFT", Vector2(7070, 405))
-	_world_label("MOVE INTO WALL", Vector2(7070, 370))
-	_world_label("SPACE TO KICK", Vector2(7070, 345))
-	_world_label("SUMMIT", Vector2(7380, -900))
+	_build_wall_tutorial()
 	_world_label("01 / MOVEMENT", Vector2(72, 405))
 	_world_label("02 / JUMP HEIGHT", Vector2(310, 245))
 	_world_label("03 / GAP 85", Vector2(790, 415))
@@ -104,6 +98,28 @@ func _build_world() -> void:
 		var station: Dictionary = STATIONS[i]
 		var at: Vector2 = station["spawn"]
 		_world_label("%s  /  CHECKPOINT" % str(station["name"]).split(" / ")[0], at + Vector2(-65, -60))
+
+func _build_wall_tutorial() -> void:
+	# Suspended walls leave a walkable entrance and a continuous floor-level bypass.
+	# Wide integral wall tops (not protruding lips) are safe summit landings.
+	_platform(Rect2(6890, 140, 160, 220))
+	_platform(Rect2(7200, 20, 180, 340))
+	# Approach staircase can also be used to recover from a missed wall kick.
+	for rect in [
+		Rect2(6500, 380, 100, 18),
+		Rect2(6680, 285, 110, 18),
+		Rect2(6810, 215, 65, 18),
+		Rect2(7420, 125, 150, 18),
+		Rect2(7560, 245, 125, 18),
+		Rect2(7710, 350, 85, 18)
+	]:
+		_platform(rect)
+	_world_label("03 / WALL-HOP TUTORIAL", Vector2(6500, 110))
+	_world_label("150 PX / ALTERNATE WALLS", Vector2(7020, -25))
+	_world_label("WALK UNDER TO ENTER", Vector2(6900, 408))
+	_world_label("JUMP + DIRECTION AWAY", Vector2(7030, 383))
+	_world_label("WIDE SUMMIT", Vector2(7200, -40))
+	_world_label("GROUND BYPASS / NEXT COURSE", Vector2(7420, 415))
 
 func _build_gap_course() -> void:
 	# Increasing gaps on otherwise unobstructed ground. All distances in world pixels.
@@ -151,29 +167,46 @@ func _build_slide_course() -> void:
 
 func _build_wall_canyon() -> void:
 	_platform(Rect2(16900, 460, 2900, 90))
-	# Three wall pairs: tighter spacing, medium spacing, tall wide shaft.
-	# No projecting summit shelves. Each wall has a solid, narrow top.
+	# Every pair has a ground entrance, integral wide summit tops and an open bypass.
+	# The inner gaps progress from 150 to 190 to 220 px.
 	for rect in [
-		Rect2(17250, 130, 70, 330), Rect2(17470, 20, 70, 440),
-		Rect2(17900, -230, 70, 690), Rect2(18230, -360, 70, 820),
-		Rect2(18800, -1350, 90, 1810), Rect2(19240, -1500, 90, 1960)
+		Rect2(17180, 140, 140, 220), Rect2(17470, 20, 150, 340),
+		Rect2(17810, -270, 160, 630), Rect2(18160, -390, 160, 750),
+		Rect2(18710, -1230, 180, 1590), Rect2(19110, -1350, 180, 1710)
 	]:
 		_platform(rect)
-	# Isolated stepping platforms on the approaches (not attached to walls).
+	# Recovery islands are detached, leaving clear side channels for wall jumps.
+	# The 150 px beginner shaft has no obstacles between its walls.
 	for rect in [
-		Rect2(17660, 220, 110, 18), Rect2(17780, 65, 90, 18),
-		Rect2(18500, 270, 110, 18), Rect2(18620, 100, 100, 18),
-		Rect2(18680, -65, 90, 18), Rect2(18620, -230, 90, 18),
-		Rect2(18700, -395, 75, 18), Rect2(18600, -560, 100, 18),
-		Rect2(18700, -725, 75, 18), Rect2(18600, -890, 100, 18),
-		Rect2(18700, -1055, 75, 18), Rect2(18600, -1220, 100, 18)
+		Rect2(18032, 70, 66, 18), Rect2(18032, -170, 66, 18),
+		Rect2(18965, 105, 70, 18), Rect2(18965, -195, 70, 18),
+		Rect2(18965, -495, 70, 18), Rect2(18965, -795, 70, 18),
+		Rect2(18965, -1095, 70, 18)
 	]:
 		_platform(rect)
-	_world_label("07 / WALL-HOP CANYON", Vector2(17020, 345))
-	_world_label("150 PX", Vector2(17335, 385))
-	_world_label("260 PX", Vector2(18000, 385))
-	_world_label("350 PX / TALL SHAFT", Vector2(18900, 385))
-	_world_label("TIMED WALL HOPS / PRECISION SUMMIT", Vector2(18920, -1550))
+	# Outside recovery stairs and descent routes. No ledge attached to a wall face.
+	for rect in [
+		Rect2(17020, 355, 110, 18), Rect2(17670, 250, 110, 18),
+		Rect2(17650, 125, 110, 18), Rect2(17690, 0, 90, 18),
+		Rect2(17650, -125, 110, 18), Rect2(18400, 260, 120, 18),
+		Rect2(18550, 150, 120, 18), Rect2(18420, 30, 120, 18),
+		Rect2(18550, -90, 120, 18), Rect2(18420, -210, 120, 18),
+		Rect2(18550, -330, 120, 18), Rect2(18420, -450, 120, 18),
+		Rect2(18550, -570, 120, 18), Rect2(18420, -690, 120, 18),
+		Rect2(18550, -810, 120, 18), Rect2(18420, -930, 120, 18),
+		Rect2(18550, -1050, 120, 18), Rect2(18420, -1170, 120, 18),
+		Rect2(19350, -1150, 130, 18), Rect2(19530, -950, 130, 18),
+		Rect2(19350, -750, 130, 18), Rect2(19530, -550, 130, 18),
+		Rect2(19350, -350, 130, 18), Rect2(19530, -150, 130, 18),
+		Rect2(19350, 50, 130, 18), Rect2(19530, 250, 130, 18)
+	]:
+		_platform(rect)
+	_world_label("07 / WALL-HOP CANYON", Vector2(16920, 300))
+	_world_label("150 PX / TUTORIAL", Vector2(17320, -35))
+	_world_label("190 PX / RHYTHM", Vector2(17970, -435))
+	_world_label("220 PX / CHALLENGE", Vector2(18890, -1410))
+	_world_label("LAND ON ISLANDS TO RESET", Vector2(18890, 382))
+	_world_label("GROUND BYPASS", Vector2(19350, 415))
 
 func _build_dash_course() -> void:
 	for rect in [
@@ -197,8 +230,8 @@ func _build_mixed_course() -> void:
 		Rect2(23400, 320, 100, 140),
 		Rect2(23630, 200, 75, 260),
 		Rect2(23870, 90, 90, 370),
-		Rect2(24160, -110, 75, 570),
-		Rect2(24460, -260, 75, 720),
+		Rect2(24120, -110, 115, 470),
+		Rect2(24435, -260, 150, 620),
 		Rect2(24750, 120, 100, 340),
 		Rect2(25000, 300, 110, 160),
 		Rect2(25400, 410, 220, 26),
@@ -207,6 +240,7 @@ func _build_mixed_course() -> void:
 		_platform(rect)
 	for rect in [
 		Rect2(23200, 365, 100, 18), Rect2(24020, 10, 80, 18),
+		Rect2(24300, 185, 70, 18), Rect2(24300, -55, 70, 18),
 		Rect2(24630, -80, 75, 18), Rect2(25230, 195, 95, 18),
 		Rect2(26050, 210, 70, 18)
 	]:
@@ -228,10 +262,13 @@ func _build_vertical_course() -> void:
 		_platform(Rect2(x, y, 125, 18))
 		if i % 5 == 0:
 			_world_label("ASCENT / +%d PX" % roundi(460.0 - y), Vector2(x - 100, y - 48))
-	# Suspended wall pair: walk underneath to enter; alternate kicks up the shaft.
-	_platform(Rect2(27250, -1900, 70, 2180))
-	_platform(Rect2(27550, -2050, 70, 2330))
-	_world_label("WALL-HOP EXPRESS / 230 PX", Vector2(27180, 350))
+	# Narrower express shaft with safe wide tops, ground access and recovery islands.
+	_platform(Rect2(27160, -1900, 160, 2260))
+	_platform(Rect2(27500, -2050, 160, 2410))
+	for i in range(7):
+		_platform(Rect2(27375, 100.0 - float(i) * 300.0, 70, 18))
+	_world_label("WALL-HOP EXPRESS / 180 PX", Vector2(27180, 395))
+	_world_label("RECOVERY ISLANDS / ALTERNATE KICKS", Vector2(27320, -2110))
 	# Summit is a distinct rest platform, not a protrusion attached to a wall.
 	_platform(Rect2(26550, -2300, 580, 24))
 	_world_label("B / SUMMIT — SKYWAY", Vector2(26600, -2390))
@@ -313,7 +350,7 @@ func _build_ui() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var title := Label.new()
 	title.position = Vector2(18, 14)
-	title.text = "GAMEPLAY LAB / 28 — CONTROLLED WALL MOVEMENT"
+	title.text = "GAMEPLAY LAB / 29 — REBALANCED WALL COURSES"
 	title.add_theme_font_size_override("font_size", 20)
 	root.add_child(title)
 	var help := Label.new()
