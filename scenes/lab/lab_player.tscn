@@ -13,10 +13,10 @@ script = ExtResource("1")
 shape = SubResource("Rectangle_player")
 
 [node name="Camera2D" type="Camera2D" parent="."]
-position = Vector2(75, -95)
+position = Vector2(0, -95)
 limit_left = 0
 limit_top = -40
-limit_right = 2540
+limit_right = 3840
 limit_bottom = 590
 position_smoothing_enabled = true
-position_smoothing_speed = 16.0
+position_smoothing_speed = 13.0

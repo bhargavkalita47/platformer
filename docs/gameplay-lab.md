@@ -11,3 +11,7 @@ No combat, abilities, narrative, health or progression implemented yet. Keep the
 ## Iteration 02 — snappy controller
 
 Provisional values: speed 365, acceleration 10000, braking 14000, jump speed 540, gravity 1900, fall multiplier 1.55. Reversal acceleration is 1.8 times ground acceleration; normal air control is 82 percent of ground control, with full reversal assistance. S/Down fast-falls while descending. Camera smoothing is faster. Existing tuning sliders remain available. No dash, double jump, or wall jump yet; test ordinary movement first.
+
+## Iteration 03 — momentum
+
+Run speed 540, acceleration 4200, ground braking 2800, jump speed 570, gravity 2100. Air coasting decelerates at 180 px/s² without direction input; turning actively brakes and accelerates. Horizontal velocity survives jumps and landings. A same-direction re-jump within 140 ms of landing above 70% run speed adds 65 px/s, up to 135% of run speed. Excess speed decays on ground after the chain window. Added long runway, speed/peak/chain telemetry and velocity-based camera look-ahead. Placeholder speed lines indicate motion. No dash, health or story changes.
