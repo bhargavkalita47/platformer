@@ -208,7 +208,7 @@ func _remember_wall(side: int, approach_speed: float) -> void:
 
 func _wall_kick() -> void:
 	var away := -float(last_wall_side)
-	var launch_speed := clampf(maxf(max_speed * 1.12, wall_approach_speed, absf(velocity.x)), max_speed, max_speed * BOOST_LIMIT_RATIO)
+	var launch_speed := clampf(maxf(max_speed * 1.12, maxf(wall_approach_speed, absf(velocity.x))), max_speed, max_speed * BOOST_LIMIT_RATIO)
 	velocity.x = away * launch_speed
 	velocity.y = -jump_speed * 0.96
 	facing = away
