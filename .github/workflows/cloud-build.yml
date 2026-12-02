@@ -85,11 +85,40 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Version the hosted game files
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          site="$RUNNER_TEMP/site"
+          version="$GITHUB_SHA"
+          mkdir -p "$site/builds/$version"
+          cp -a "$RUNNER_TEMP/web/." "$site/builds/$version/"
+          touch "$site/.nojekyll"
+          cat > "$site/index.html" <<EOF
+          <!doctype html>
+          <html lang="en">
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <meta http-equiv="refresh" content="0; url=builds/$version/index.html">
+            <title>Platformer — latest build</title>
+          </head>
+          <body style="background:#10141d;color:white;font:16px system-ui">
+            <p>Loading the latest Godot build…</p>
+            <p><a style="color:#80d9b8" href="builds/$version/index.html">Launch game</a></p>
+            <p>Build: $version</p>
+          </body>
+          </html>
+          EOF
+          printf '%s\n' "$version" > "$site/build.txt"
+          echo "Versioned playtest: https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/builds/$version/index.html" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Prepare Pages deployment
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3
         with:
-          path: ${{ runner.temp }}/web
+          path: ${{ runner.temp }}/site
 
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
