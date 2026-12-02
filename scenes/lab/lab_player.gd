@@ -17,6 +17,8 @@ extends CharacterBody2D
 @export var dash_hold_threshold: float = 0.12
 @export var jump_speed: float = 600.0
 @export var wall_jump_speed: float = 760.0
+@export var wall_neutral_speed: float = 360.0
+@export var wall_neutral_braking: float = 1100.0
 @export var wall_climb_speed: float = 320.0
 @export var jump_momentum_bonus: float = 0.20
 @export var air_jump_multiplier: float = 0.85
@@ -72,6 +74,8 @@ var wall_chain: int = 0
 var wall_contact_side: int = 0
 var wall_contact_age: float = 10.0
 var previous_kick_side: int = 0
+var wall_kick_flight: bool = false
+var wall_ignore_toward: bool = false
 
 const MAX_AIR_DASHES: int = 3
 const DASH_CHAIN_EARLY: float = 0.100
@@ -178,6 +182,8 @@ func reset_player() -> void:
 	wall_contact_side = 0
 	wall_contact_age = 10.0
 	previous_kick_side = 0
+	wall_kick_flight = false
+	wall_ignore_toward = false
 	wall_state = ""
 	camera.position.x = 0.0
 	camera.reset_smoothing()
@@ -265,6 +271,13 @@ func _physics_process(delta: float) -> void:
 	elif not dash_allowed or jump_pressed:
 		dash_pending = false
 		dash_chain_queued = false
+	# A held climb direction must not instantly steer the kick back into its wall.
+	if wall_ignore_toward:
+		var toward_action: StringName = &"lab_right" if previous_kick_side > 0 else &"lab_left"
+		if axis * previous_kick_side <= 0.0 or Input.is_action_just_pressed(toward_action):
+			wall_ignore_toward = false
+		else:
+			axis = 0.0
 	if not is_zero_approx(axis):
 		facing = signf(axis)
 	wall_lock_left = maxf(0.0, wall_lock_left - delta)
@@ -282,6 +295,8 @@ func _physics_process(delta: float) -> void:
 		wall_contact_side = 0
 		wall_contact_age = 10.0
 		previous_kick_side = 0
+		wall_kick_flight = false
+		wall_ignore_toward = false
 	elif wall_side != 0:
 		_remember_wall(wall_side, absf(velocity.x))
 		_note_wall_contact(wall_side)
@@ -317,7 +332,7 @@ func _physics_process(delta: float) -> void:
 		if wall_side != 0 and (is_zero_approx(axis) or axis * wall_side > 0.0):
 			# Normal movement into the wall automatically converts into a brief wall run.
 			# Neutral or away input never starts a climb; fast-fall overrides it.
-			if axis * wall_side > 0.0 and wall_climb_left > 0.0 and not Input.is_action_pressed("lab_down"):
+			if axis * wall_side > 0.0 and wall_climb_left > 0.0 and wall_side != previous_kick_side and not Input.is_action_pressed("lab_down"):
 				wall_climb_left = maxf(0.0, wall_climb_left - delta)
 				velocity.x = wall_side * 90.0
 				var climb_speed := clampf(maxf(wall_climb_speed, wall_approach_speed * 0.50) + minf(float(wall_chain), 3.0) * 10.0, wall_climb_speed, wall_climb_speed * 1.45)
@@ -330,9 +345,9 @@ func _physics_process(delta: float) -> void:
 				wall_state = "WALL SLIDE"
 	# Only a fresh press (or its one-use buffer) can jump. Holding never repeats.
 	var wants_jump := jump_pressed or buffer_left > 0.0
-	var can_wall_kick := not grounded and wall_lock_left <= 0.0 and wall_grace_left > 0.0 and last_wall_side != 0
+	var can_wall_kick := not grounded and wall_lock_left <= 0.0 and wall_grace_left > 0.0 and last_wall_side != 0 and last_wall_side != previous_kick_side
 	if wants_jump and can_wall_kick:
-		_wall_kick()
+		_wall_kick(axis)
 	elif wants_jump and (grounded or coyote_left > 0.0) and (not crouched or _can_stand()):
 		var preserve_slide := sliding or slide_takeoff
 		_set_crouched(false)
@@ -362,6 +377,10 @@ func _physics_process(delta: float) -> void:
 		landing_elapsed = 10.0
 		air_time = 0.0
 		jumps += 1
+	elif not grounded and wants_jump and wall_side != 0 and wall_side == previous_kick_side and axis * wall_side >= 0.0:
+		# Do not spend a double jump or leave a stale buffer against a spent wall.
+		buffer_left = 0.0
+		hop_feedback = "WALL SPENT — LAND OR SWITCH"
 	elif not grounded and jump_pressed and air_jump_available and not _landing_imminent() and not _wall_arrival_imminent():
 		# Do not consume a second jump for a near-landing buffered bunny-hop input.
 		_air_jump()
@@ -381,6 +400,8 @@ func _physics_process(delta: float) -> void:
 		air_dashes_left = MAX_AIR_DASHES
 		wall_chain = 0
 		previous_kick_side = 0
+		wall_kick_flight = false
+		wall_ignore_toward = false
 		air_jump_available = true
 		if air_time >= 0.10:
 			landing_window = LAND_CHAIN_WINDOW
@@ -422,7 +443,11 @@ func _start_dash(axis: float, grounded: bool, charged: bool, chained: bool) -> v
 	wall_approach_speed = 0.0
 	wall_contact_side = 0
 	wall_contact_age = 10.0
-	previous_kick_side = 0
+	# Air dashes do not refill the wall that was already used.
+	if grounded:
+		previous_kick_side = 0
+	wall_kick_flight = false
+	wall_ignore_toward = false
 	chain = 0
 	wall_chain = 0
 	buffer_left = 0.0
@@ -498,6 +523,11 @@ func _update_dash(delta: float) -> void:
 	if is_on_floor():
 		air_dashes_left = MAX_AIR_DASHES
 		air_jump_available = true
+		previous_kick_side = 0
+		wall_climb_left = WALL_CLIMB_TIME
+		climb_wall_side = 0
+		wall_kick_flight = false
+		wall_ignore_toward = false
 		if not was_grounded:
 			air_time = 0.0
 	else:
@@ -619,7 +649,8 @@ func _wall_arrival_imminent() -> bool:
 	var hit := KinematicCollision2D.new()
 	if not test_move(global_transform, velocity * horizon, hit):
 		return false
-	return absf(hit.get_normal().x) > 0.9
+	var normal := hit.get_normal()
+	return absf(normal.x) > 0.9 and -int(signf(normal.x)) != previous_kick_side
 
 func _note_wall_contact(side: int) -> void:
 	# The timer starts on first contact, not on every frame spent touching the wall.
@@ -630,16 +661,21 @@ func _note_wall_contact(side: int) -> void:
 		wall_chain = 0
 		hop_feedback = "WALL HOP MISSED"
 
+func _probe_wall(side: int) -> bool:
+	var hit := KinematicCollision2D.new()
+	if not test_move(global_transform, Vector2(float(side) * 3.0, 0.0), hit):
+		return false
+	return hit.get_normal().x * float(side) < -0.9
+
 func _find_wall(axis: float) -> int:
-	# Probe both sides; a small distance makes contact forgiving even after velocity is zeroed.
-	if axis <= 0.0 and test_move(global_transform, Vector2(-3.0, 0.0)):
+	# Reject floors and corner contacts masquerading as side walls.
+	if axis <= 0.0 and _probe_wall(-1):
 		return -1
-	if axis >= 0.0 and test_move(global_transform, Vector2(3.0, 0.0)):
+	if axis >= 0.0 and _probe_wall(1):
 		return 1
-	# A wall remains kickable when the player is already pressing away from it.
-	if test_move(global_transform, Vector2(-3.0, 0.0)):
+	if _probe_wall(-1):
 		return -1
-	if test_move(global_transform, Vector2(3.0, 0.0)):
+	if _probe_wall(1):
 		return 1
 	return 0
 
@@ -658,7 +694,7 @@ func _jump_launch_speed(horizontal_speed: float) -> float:
 	var speed_ratio := clampf(horizontal_speed / max_speed, 0.0, BOOST_LIMIT_RATIO)
 	return jump_speed * (1.0 + jump_momentum_bonus * speed_ratio / BOOST_LIMIT_RATIO)
 
-func _wall_kick() -> void:
+func _wall_kick(axis: float) -> void:
 	var kick_side := last_wall_side
 	var away := -float(kick_side)
 	var timing_offset := wall_contact_age - jump_press_age
@@ -666,17 +702,23 @@ func _wall_kick() -> void:
 	var timed := alternating and wall_contact_age <= 0.25 and timing_offset >= -WALL_HOP_EARLY - 0.0001 and timing_offset <= WALL_HOP_LATE + 0.0001
 	var incoming := maxf(wall_approach_speed, absf(velocity.x))
 	var wall_cap := max_speed * WALL_HOP_CAP_RATIO
-	var launch_speed := clampf(incoming, max_speed * 0.90, wall_cap)
+	var directed := axis * away > 0.0
+	var launch_speed := clampf(incoming, max_speed * 0.90, wall_cap) if directed else minf(wall_neutral_speed, wall_cap)
+	var kick_cap := wall_cap if directed else minf(wall_neutral_speed + WALL_HOP_BOOST * 2.0, wall_cap)
 	if timed and incoming >= max_speed * 0.70:
-		launch_speed = minf(launch_speed + WALL_HOP_BOOST, wall_cap)
+		launch_speed = minf(launch_speed + WALL_HOP_BOOST, kick_cap)
 		wall_chain += 1
 		hop_feedback = "WALL HOP %+d ms" % roundi(timing_offset * 1000.0)
 	else:
 		wall_chain = 0
 		# A missed hop is still a valid kick, but loses chained excess speed.
 		launch_speed = minf(launch_speed, max_speed * AIR_STRAFE_LIMIT_RATIO)
-		hop_feedback = "WALL KICK"
+		hop_feedback = "WALL KICK" if directed else "SOFT WALL KICK"
 	previous_kick_side = kick_side
+	wall_kick_flight = true
+	wall_ignore_toward = axis * kick_side > 0.0
+	# This wall cannot provide another climb burst or kick until a valid reset.
+	wall_climb_left = 0.0
 	wall_contact_side = 0
 	wall_contact_age = 10.0
 	velocity.x = away * launch_speed
@@ -723,7 +765,7 @@ func _update_horizontal(axis: float, grounded: bool, delta: float) -> void:
 func _update_air_strafe(axis: float, delta: float) -> void:
 	# Side-view adaptation: A/D controls air acceleration, not a teleport or extra jump.
 	if is_zero_approx(axis):
-		var stop_rate := AIR_DRAG
+		var stop_rate := maxf(AIR_DRAG, wall_neutral_braking) if wall_kick_flight else AIR_DRAG
 		if velocity.y >= 0.0 and wall_side == 0 and not Input.is_action_pressed("lab_down") and _precision_surface_ahead():
 			stop_rate = maxf(AIR_DRAG, precision_braking)
 			precision_active = true

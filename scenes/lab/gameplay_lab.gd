@@ -313,7 +313,7 @@ func _build_ui() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var title := Label.new()
 	title.position = Vector2(18, 14)
-	title.text = "GAMEPLAY LAB / 27 — RESPONSIVE DASH"
+	title.text = "GAMEPLAY LAB / 28 — CONTROLLED WALL MOVEMENT"
 	title.add_theme_font_size_override("font_size", 20)
 	root.add_child(title)
 	var help := Label.new()
@@ -393,6 +393,8 @@ func _build_ui() -> void:
 	_add_slider(list, "slide_friction", "Slide friction", 300, 2200, 25)
 	_add_slider(list, "jump_speed", "Base jump strength", 250, 1400, 5)
 	_add_slider(list, "wall_jump_speed", "Wall jump strength", 400, 1400, 5)
+	_add_slider(list, "wall_neutral_speed", "Neutral wall kick", 120, 750, 5)
+	_add_slider(list, "wall_neutral_braking", "Wall air brake", 100, 4000, 50)
 	_add_slider(list, "wall_climb_speed", "Wall climb speed", 100, 700, 5)
 	_add_slider(list, "jump_momentum_bonus", "Jump speed bonus", 0, 0.4, 0.01)
 	_add_slider(list, "gravity", "Gravity", 500, 3500, 25)
