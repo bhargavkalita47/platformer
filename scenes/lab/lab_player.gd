@@ -10,6 +10,8 @@ extends CharacterBody2D
 @export var air_dash_speed: float = 1100.0
 @export var ground_dash_duration: float = 0.14
 @export var air_dash_duration: float = 0.12
+@export var ground_dash_hold_bonus: float = 0.10
+@export var air_dash_hold_bonus: float = 0.10
 @export var dash_cooldown: float = 0.35
 @export var jump_speed: float = 600.0
 @export var wall_jump_speed: float = 760.0
@@ -70,6 +72,11 @@ var wall_contact_age: float = 10.0
 var previous_kick_side: int = 0
 
 var dash_left: float = 0.0
+var dash_elapsed: float = 0.0
+var dash_min_time: float = 0.0
+var dash_max_time: float = 0.0
+var dash_released: bool = false
+var dash_turn_queued: bool = false
 var dash_cooldown_left: float = 0.0
 var dash_direction: float = 1.0
 var dash_launch_speed: float = 0.0
@@ -109,6 +116,11 @@ func reset_player() -> void:
 	air_jump_available = true
 	precision_active = false
 	dash_left = 0.0
+	dash_elapsed = 0.0
+	dash_min_time = 0.0
+	dash_max_time = 0.0
+	dash_released = false
+	dash_turn_queued = false
 	dash_cooldown_left = 0.0
 	dash_direction = 1.0
 	dash_launch_speed = 0.0
@@ -162,12 +174,14 @@ func _physics_process(delta: float) -> void:
 	dash_cooldown_left = maxf(0.0, dash_cooldown_left - delta)
 	if grounded:
 		air_dash_available = true
-	# A fresh jump can cancel an active dash; otherwise dash owns movement.
-	if dash_left > 0.0 and jump_pressed:
-		_finish_dash()
+	# Buffer a turn without changing the active dash trajectory or momentum.
 	if dash_left > 0.0:
-		_update_dash(delta)
-		return
+		_capture_dash_turn(axis)
+		if jump_pressed:
+			_finish_dash()
+		else:
+			_update_dash(delta)
+			return
 	if Input.is_action_just_pressed("lab_dash") and not jump_pressed and dash_cooldown_left <= 0.0 and (grounded or air_dash_available):
 		if not crouched or _can_stand():
 			_start_dash(axis, grounded)
@@ -302,7 +316,12 @@ func _start_dash(axis: float, grounded: bool) -> void:
 	dash_direction = signf(axis) if not is_zero_approx(axis) else facing
 	dash_in_air = not grounded
 	dash_launch_speed = maxf(absf(velocity.x), air_dash_speed if dash_in_air else ground_dash_speed)
-	dash_left = air_dash_duration if dash_in_air else ground_dash_duration
+	dash_min_time = air_dash_duration if dash_in_air else ground_dash_duration
+	dash_max_time = dash_min_time + (air_dash_hold_bonus if dash_in_air else ground_dash_hold_bonus)
+	dash_elapsed = 0.0
+	dash_left = dash_max_time
+	dash_released = false
+	dash_turn_queued = false
 	dash_cooldown_left = dash_cooldown
 	if dash_in_air:
 		air_dash_available = false
@@ -326,7 +345,39 @@ func _start_dash(axis: float, grounded: bool) -> void:
 	velocity.y = 0.0
 	hop_feedback = "AIR DASH" if dash_in_air else "GROUND DASH"
 
+func _capture_dash_turn(axis: float) -> void:
+	# Latch even a brief opposite tap; releasing A/D does not erase it.
+	# A deliberate new press toward the original direction cancels the queued turn.
+	var opposite_action: StringName = &"lab_left" if dash_direction > 0.0 else &"lab_right"
+	var forward_action: StringName = &"lab_right" if dash_direction > 0.0 else &"lab_left"
+	if Input.is_action_just_pressed(opposite_action) or axis * dash_direction < 0.0:
+		dash_turn_queued = true
+	elif Input.is_action_just_pressed(forward_action):
+		dash_turn_queued = false
+
+func is_invulnerable() -> bool:
+	# Combat damage handlers must consult this before applying damage or hit-stun.
+	# This does not disable terrain collision.
+	return dash_left > 0.0
+
 func _update_dash(delta: float) -> void:
+	# A tap always completes the normal dash. A continuous hold extends it,
+	# but releasing once commits to ending and cannot be re-extended.
+	if not Input.is_action_pressed("lab_dash") or Input.is_action_just_released("lab_dash"):
+		dash_released = true
+	var duration := dash_min_time if dash_released and dash_elapsed < dash_min_time else (dash_elapsed if dash_released else dash_max_time)
+	dash_left = maxf(0.0, duration - dash_elapsed)
+	if dash_left <= 0.00001:
+		_finish_dash()
+		# Continue normal movement this frame instead of freezing on release.
+		var grounded := is_on_floor()
+		var axis := Input.get_axis("lab_left", "lab_right")
+		_update_horizontal(axis, grounded, delta)
+		if not grounded:
+			velocity.y += gravity * (fall_multiplier if velocity.y > 0.0 else 1.0) * delta
+		move_and_slide()
+		_update_camera_and_feedback(delta)
+		return
 	var was_grounded := is_on_floor()
 	velocity.x = dash_direction * dash_launch_speed
 	# Air dash suspends vertical motion; a ground dash follows actual floor physics.
@@ -337,7 +388,8 @@ func _update_dash(delta: float) -> void:
 	wall_state = "AIR DASH" if dash_in_air else "GROUND DASH"
 	peak_speed = maxf(peak_speed, absf(velocity.x))
 	move_and_slide()
-	dash_left = maxf(0.0, dash_left - delta)
+	dash_elapsed += delta
+	dash_left = maxf(0.0, duration - dash_elapsed)
 	if is_on_floor():
 		air_dash_available = true
 		air_jump_available = true
@@ -358,6 +410,10 @@ func _update_dash(delta: float) -> void:
 
 func _finish_dash() -> void:
 	dash_left = 0.0
+	if dash_turn_queued:
+		facing = -dash_direction
+		hop_feedback = "DASH TURN"
+	dash_turn_queued = false
 	# Temporary dash speed never permanently raises the normal momentum cap.
 	velocity.x = clampf(velocity.x, -max_speed * BOOST_LIMIT_RATIO, max_speed * BOOST_LIMIT_RATIO)
 	wall_state = ""
@@ -622,7 +678,9 @@ func _draw() -> void:
 			draw_rect(Rect2(-10.0 - dash_direction * float(i) * 16.0, -18.0, 20.0, 36.0), Color(0.43, 0.73, 0.66, 0.25 / float(i)))
 	var top := 0.0 if crouched else -18.0
 	var height := CROUCH_HEIGHT if crouched else STAND_HEIGHT
-	draw_rect(Rect2(-10, top, 20, height), Color("#d5e3d9"))
+	draw_rect(Rect2(-10, top, 20, height), Color("#87d9ff") if is_invulnerable() else Color("#d5e3d9"))
 	draw_rect(Rect2(-10, top, 20, 5), Color("#f1c77c") if sliding or chain > 0 or wall_chain > 0 else Color("#6ebba8"))
 	draw_rect(Rect2(4 * facing - 3, top + 8.0, 6, 5), Color("#263841"))
+	if dash_turn_queued:
+		draw_line(Vector2(-dash_direction * 15.0, top + 8.0), Vector2(-dash_direction * 23.0, top + 8.0), Color("#f1c77c"), 2.0)
 	draw_rect(Rect2(-10, 15, 20, 3), Color("#6ebba8"))

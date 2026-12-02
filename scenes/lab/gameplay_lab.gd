@@ -116,12 +116,12 @@ func _build_ui() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var title := Label.new()
 	title.position = Vector2(18, 14)
-	title.text = "GAMEPLAY LAB / 21 — GROUND & AIR DASH"
+	title.text = "GAMEPLAY LAB / 22 — VARIABLE DASH & TURN"
 	title.add_theme_font_size_override("font_size", 20)
 	root.add_child(title)
 	var help := Label.new()
 	help.position = Vector2(18, 42)
-	help.text = "A/D move & air strafe · Space/W/Up jump · S duck/slide/fast-fall · E dash · G shaft · T runway · R reset"
+	help.text = "A/D move & air strafe · Space/W/Up jump · S duck/slide/fast-fall · E tap/hold dash · G shaft · T runway · R reset"
 	help.add_theme_font_size_override("font_size", 13)
 	help.add_theme_color_override("font_color", Color("#a6bac2"))
 	root.add_child(help)
@@ -166,6 +166,8 @@ func _build_ui() -> void:
 	_add_slider(list, "air_dash_speed", "Air dash speed", 600, 1800, 10)
 	_add_slider(list, "ground_dash_duration", "Ground dash time (s)", 0.05, 0.30, 0.01)
 	_add_slider(list, "air_dash_duration", "Air dash time (s)", 0.05, 0.30, 0.01)
+	_add_slider(list, "ground_dash_hold_bonus", "Ground hold extra (s)", 0, 0.25, 0.01)
+	_add_slider(list, "air_dash_hold_bonus", "Air hold extra (s)", 0, 0.25, 0.01)
 	_add_slider(list, "dash_cooldown", "Dash cooldown (s)", 0.10, 1.0, 0.01)
 	_add_slider(list, "slide_friction", "Slide friction", 300, 2200, 25)
 	_add_slider(list, "jump_speed", "Base jump strength", 250, 1400, 5)
@@ -223,4 +225,4 @@ func _process(_delta: float) -> void:
 		player.camera.reset_smoothing()
 	if Input.is_action_just_pressed("lab_panel"):
 		panel.visible = not panel.visible
-	telemetry.text = "SPEED %4.0f  |  PEAK %4.0f  |  %s  |  CHAIN x%d  |  WALL x%d  |  AIR JUMP %d/1  |  DASH %s  |  %s  |  SLIDE %.0f px" % [absf(player.velocity.x), player.peak_speed, ("SLIDE" if player.sliding else ("DUCK" if player.crouched else "GROUND")) if player.is_on_floor() else (player.wall_state if not player.wall_state.is_empty() else ("AIR BRAKE" if player.precision_active else "AIR")), player.chain, player.wall_chain, 1 if player.air_jump_available else 0, "ACTIVE" if player.dash_left > 0.0 else ("COOLDOWN" if player.dash_cooldown_left > 0.0 else ("READY" if player.is_on_floor() or player.air_dash_available else "SPENT")), player.hop_feedback, player.slide_distance]
+	telemetry.text = "SPEED %4.0f  |  PEAK %4.0f  |  %s  |  CHAIN x%d  |  WALL x%d  |  AIR JUMP %d/1  |  DASH %s  |  %s  |  SLIDE %.0f px" % [absf(player.velocity.x), player.peak_speed, ("SLIDE" if player.sliding else ("DUCK" if player.crouched else "GROUND")) if player.is_on_floor() else (player.wall_state if not player.wall_state.is_empty() else ("AIR BRAKE" if player.precision_active else "AIR")), player.chain, player.wall_chain, 1 if player.air_jump_available else 0, ("INVULN / TURN" if player.dash_turn_queued else "INVULN") if player.is_invulnerable() else ("COOLDOWN" if player.dash_cooldown_left > 0.0 else ("READY" if player.is_on_floor() or player.air_dash_available else "SPENT")), player.hop_feedback, player.slide_distance]
