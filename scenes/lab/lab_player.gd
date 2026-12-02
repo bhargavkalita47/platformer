@@ -20,6 +20,8 @@ extends CharacterBody2D
 @export var dash_hold_threshold: float = 0.12
 @export var jump_speed: float = 600.0
 @export var wall_jump_speed: float = 760.0
+@export var wall_fall_gravity_ratio: float = 0.60
+@export var wall_apex_gravity_ratio: float = 0.40
 @export var wall_neutral_speed: float = 360.0
 @export var wall_neutral_braking: float = 1100.0
 @export var wall_climb_speed: float = 320.0
@@ -47,6 +49,8 @@ const WALL_HOP_BOOST: float = 35.0
 const WALL_HOP_CAP_RATIO: float = 1.25
 const WALL_VERTICAL_BONUS: float = 0.08
 const WALL_KICK_LOCK: float = 0.14
+const WALL_APEX_BAND: float = 120.0
+const WALL_FALL_CAP: float = 1000.0
 const WALL_CLIMB_TIME: float = 0.30
 const WALL_CLIMB_ACCELERATION: float = 4200.0
 const WALL_SLIDE_SPEED: float = 150.0
@@ -78,6 +82,7 @@ var wall_contact_side: int = 0
 var wall_contact_age: float = 10.0
 var previous_kick_side: int = 0
 var wall_kick_flight: bool = false
+var wall_arc_active: bool = false
 var wall_ignore_toward: bool = false
 
 const MAX_AIR_DASHES: int = 3
@@ -188,6 +193,7 @@ func reset_player() -> void:
 	wall_contact_age = 10.0
 	previous_kick_side = 0
 	wall_kick_flight = false
+	wall_arc_active = false
 	wall_ignore_toward = false
 	wall_state = ""
 	camera.position.x = 0.0
@@ -322,6 +328,7 @@ func _physics_process(delta: float) -> void:
 		wall_contact_age = 10.0
 		previous_kick_side = 0
 		wall_kick_flight = false
+		wall_arc_active = false
 		wall_ignore_toward = false
 	elif wall_side != 0:
 		_remember_wall(wall_side, absf(velocity.x))
@@ -348,11 +355,12 @@ func _physics_process(delta: float) -> void:
 		chain = 0
 	if not grounded:
 		air_time += delta
-		var gravity_scale := fall_multiplier if velocity.y > 0.0 else 1.0
-		var fall_cap := 1350.0
+		var gravity_scale := _natural_gravity_scale()
+		var fall_cap := WALL_FALL_CAP if wall_arc_active and wall_side == 0 else 1350.0
 		if down_held and (velocity.y >= 0.0 or dash_jump_flight):
 			# A dash jump permits an immediate fast fall, even on the rising arc.
 			# Ordinary jumps retain their full rising arc.
+			wall_arc_active = false
 			gravity_scale = fall_multiplier * 2.0
 			fall_cap = 1800.0
 			velocity.y = maxf(velocity.y, fast_fall_speed)
@@ -431,6 +439,7 @@ func _physics_process(delta: float) -> void:
 		wall_chain = 0
 		previous_kick_side = 0
 		wall_kick_flight = false
+		wall_arc_active = false
 		wall_ignore_toward = false
 		air_jump_available = true
 		if air_time >= 0.10:
@@ -452,6 +461,7 @@ func _start_dash_jump(direction: float, axis: float, delta: float) -> void:
 	sliding = false
 	down_ground_latched = false
 	wall_kick_flight = false
+	wall_arc_active = false
 	wall_ignore_toward = false
 	previous_kick_side = 0
 	wall_lock_left = 0.0
@@ -528,6 +538,7 @@ func _start_dash(axis: float, grounded: bool, charged: bool, chained: bool) -> v
 	if grounded:
 		previous_kick_side = 0
 	wall_kick_flight = false
+	wall_arc_active = false
 	wall_ignore_toward = false
 	chain = 0
 	wall_chain = 0
@@ -608,6 +619,7 @@ func _update_dash(delta: float) -> void:
 		wall_climb_left = WALL_CLIMB_TIME
 		climb_wall_side = 0
 		wall_kick_flight = false
+		wall_arc_active = false
 		wall_ignore_toward = false
 		if not was_grounded:
 			air_time = 0.0
@@ -698,14 +710,23 @@ func _update_ground_posture(down_held: bool, axis: float, delta: float) -> void:
 		# Slow crawl allows escape from low passages without generating slide speed.
 		velocity.x = move_toward(velocity.x, axis * CROUCH_SPEED, braking * delta)
 
+func _natural_gravity_scale() -> float:
+	var normal_scale := fall_multiplier if velocity.y > 0.0 else 1.0
+	if not wall_arc_active or wall_side != 0:
+		return normal_scale
+	# Ease through a broader, stylized apex rather than abruptly switching gravity.
+	var edge := smoothstep(0.0, WALL_APEX_BAND, absf(velocity.y))
+	var outside := fall_multiplier * wall_fall_gravity_ratio if velocity.y > 0.0 else 1.0
+	return lerpf(wall_apex_gravity_ratio, outside, edge)
+
 func _landing_imminent() -> bool:
 	if velocity.y <= 0.0 or jump_buffer <= 0.0:
 		return false
 	# Preserve the existing landing buffer when a floor is within the next buffer window.
-	var gravity_scale := fall_multiplier
+	var gravity_scale := _natural_gravity_scale()
 	var predicted_y := velocity.y
 	if Input.is_action_pressed("lab_down"):
-		gravity_scale *= 2.0
+		gravity_scale = fall_multiplier * 2.0
 		predicted_y = maxf(predicted_y, fast_fall_speed)
 	var distance := predicted_y * jump_buffer + 0.5 * gravity * gravity_scale * jump_buffer * jump_buffer
 	var collision := KinematicCollision2D.new()
@@ -716,6 +737,7 @@ func _landing_imminent() -> bool:
 
 func _air_jump() -> void:
 	dash_jump_flight = false
+	wall_arc_active = false
 	air_jump_available = false
 	velocity.y = -_jump_launch_speed(absf(velocity.x)) * air_jump_multiplier
 	coyote_left = 0.0
@@ -807,6 +829,7 @@ func _wall_kick(axis: float) -> void:
 		hop_feedback = "WALL KICK" if directed else "SOFT WALL KICK"
 	previous_kick_side = kick_side
 	wall_kick_flight = true
+	wall_arc_active = true
 	wall_ignore_toward = axis * kick_side > 0.0
 	# This wall cannot provide another climb burst or kick until a valid reset.
 	wall_climb_left = 0.0

@@ -131,3 +131,7 @@ Reference: Brawlhalla movement wiki, especially dash jumping and fast-fall seque
 ## Iteration 31 — directional dash intent
 
 Read left/right dash intent directly from input before wall-kick movement suppression. A pending Shift tap tracks the latest nonzero direction through release, preserving it if A/D is released; queued follow-up taps likewise latch intent until release. A newly pressed direction wins if both movement keys overlap. No-input fallback is facing (or buffered turn for a queued follow-up). Direction remains fixed once dash starts; a subsequent opposite input still buffers exit facing. Dash launch clears the old wall steering lock as before and does not refill spent wall sides or air charges. Horizontal dash only; no changes to movement tuning, dash distance, timing, charge count, invulnerability, or terrain collisions.
+
+## Iteration 32 — stylized wall-kick hangtime
+
+After a wall kick, blend gravity smoothly across a ±120 px/s vertical apex band toward 0.40× base gravity. Descending wall-kick gravity is 60% of normal fall gravity, with a 1000 px/s terminal fall cap. The ascent outside the apex band and the horizontal launch are unchanged. Active wall contact uses ordinary gravity/climb/slide rules. Ground contact, dash, double jump and explicit fast-fall end the special arc; the fast-fall entry speed and gravity remain unchanged. Landing buffer prediction uses the active gravity scale. Two live sliders allow refinement. Provisional arcade-style exaggeration, not yet human-playtested.
