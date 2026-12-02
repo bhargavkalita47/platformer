@@ -19,3 +19,7 @@ Run speed 540, acceleration 4200, ground braking 2800, jump speed 570, gravity 2
 ## Iteration 04 — higher jumps and auto bunny hopping
 
 Jump speed 760 (previously 570) with unchanged gravity. Holding jump automatically launches again on landing; tapping retains variable height. Directional landing chains gain 85 px/s up to 150% of run speed (810 px/s by default). No automatic airborne jump. Fast-fall remains available to shorten the hop cycle. T teleports to the extended flat runway for testing; R returns to original spawn. Speed, peak and chain counter remain visible. Values are provisional.
+
+## Iteration 05 — manual timing-based bunny hops
+
+Replaces auto-hop: holding jump does not cause a repeat. Every jump requires a new press; the ordinary one-use jump buffer still works. A landing hop grants the existing 85 px/s boost only if the fresh input occurred 50 ms before to 67 ms after landing (approximately 3–4 physics ticks each side at 60 Hz), same direction held and speed at least 70% of run speed. Early buffered normal jumps and late jumps grant no boost and reset the chain; excess ground speed decays faster outside the landing window. HUD reports timing or miss reason. Higher jump, fast-fall, camera, speed cap and runway are unchanged. This is a 2D adaptation, not an exact recreation of any FPS movement engine.

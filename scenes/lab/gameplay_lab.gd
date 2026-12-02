@@ -58,7 +58,7 @@ func _build_world() -> void:
 	_world_label("04 / GAP 105", Vector2(1260, 415))
 	_world_label("05 / GAP 125", Vector2(1660, 415))
 	_world_label("06 / ASCENT", Vector2(1840, 215))
-	_world_label("07 / MOMENTUM RUNWAY — HOLD JUMP + DIRECTION", Vector2(2660, 405))
+	_world_label("07 / MOMENTUM RUNWAY — TIME JUMP ON LANDING", Vector2(2660, 405))
 	_world_label("08 / MAXIMUM SPEED TEST", Vector2(5100, 405))
 
 func _platform(rect: Rect2) -> void:
@@ -104,12 +104,12 @@ func _build_ui() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var title := Label.new()
 	title.position = Vector2(18, 14)
-	title.text = "GAMEPLAY LAB / 04 — BUNNY HOP"
+	title.text = "GAMEPLAY LAB / 05 — TIMED HOPS"
 	title.add_theme_font_size_override("font_size", 20)
 	root.add_child(title)
 	var help := Label.new()
 	help.position = Vector2(18, 42)
-	help.text = "A/D move · Hold Space to bunny hop · S fast-fall · R reset · T runway · Tab tuning"
+	help.text = "A/D move · Re-press Space on landing · S fast-fall · R reset · T runway · Tab tuning"
 	help.add_theme_font_size_override("font_size", 13)
 	help.add_theme_color_override("font_color", Color("#a6bac2"))
 	root.add_child(help)
@@ -188,4 +188,4 @@ func _process(_delta: float) -> void:
 		player.camera.reset_smoothing()
 	if Input.is_action_just_pressed("lab_panel"):
 		panel.visible = not panel.visible
-	telemetry.text = "SPEED %4.0f  |  PEAK %4.0f  |  %s  |  CHAIN x%d" % [absf(player.velocity.x), player.peak_speed, "GROUND" if player.is_on_floor() else "AIR", player.chain]
+	telemetry.text = "SPEED %4.0f  |  PEAK %4.0f  |  %s  |  CHAIN x%d  |  %s" % [absf(player.velocity.x), player.peak_speed, "GROUND" if player.is_on_floor() else "AIR", player.chain, player.hop_feedback]

@@ -9,13 +9,17 @@ extends CharacterBody2D
 @export var coyote_time: float = 0.10
 @export var jump_buffer: float = 0.12
 
-const LAND_CHAIN_WINDOW: float = 0.14
+const HOP_EARLY_WINDOW: float = 0.050
+const LAND_CHAIN_WINDOW: float = 0.067
 const BOOST_LIMIT_RATIO: float = 1.50
 const BOOST_PER_HOP: float = 85.0
 
 var coyote_left: float = 0.0
 var buffer_left: float = 0.0
 var landing_window: float = 0.0
+var landing_elapsed: float = 10.0
+var jump_press_age: float = 10.0
+var hop_feedback: String = "—"
 var air_time: float = 0.0
 var facing: float = 1.0
 var jumps: int = 0
@@ -34,6 +38,9 @@ func reset_player() -> void:
 	coyote_left = 0.0
 	buffer_left = 0.0
 	landing_window = 0.0
+	landing_elapsed = 10.0
+	jump_press_age = 10.0
+	hop_feedback = "—"
 	air_time = 0.0
 	jumps = 0
 	chain = 0
@@ -51,15 +58,20 @@ func _physics_process(delta: float) -> void:
 	coyote_left = coyote_time if grounded else maxf(0.0, coyote_left - delta)
 	buffer_left = maxf(0.0, buffer_left - delta)
 	landing_window = maxf(0.0, landing_window - delta)
+	landing_elapsed += delta
+	jump_press_age += delta
 	var jump_pressed := Input.is_action_just_pressed("lab_jump")
 	var jump_held := Input.is_action_pressed("lab_jump")
 	if jump_pressed:
 		buffer_left = jump_buffer
+		jump_press_age = 0.0
 	var axis := Input.get_axis("lab_left", "lab_right")
 	if not is_zero_approx(axis):
 		facing = signf(axis)
 	_update_horizontal(axis, grounded, delta)
 	if grounded and landing_window <= 0.0:
+		if chain > 0:
+			hop_feedback = "MISSED WINDOW"
 		chain = 0
 	if not grounded:
 		air_time += delta
@@ -70,19 +82,31 @@ func _physics_process(delta: float) -> void:
 			fall_cap = 1800.0
 			velocity.y = maxf(velocity.y, 500.0)
 		velocity.y = minf(velocity.y + gravity * gravity_scale * delta, fall_cap)
-	var auto_hop := grounded and jump_held
-	if auto_hop or ((jump_pressed or buffer_left > 0.0) and (grounded or coyote_left > 0.0)):
-		# Held jump automatically launches on the first grounded physics tick.
-		# A same-direction landing hop carries and increases horizontal speed.
-		if grounded and landing_window > 0.0 and velocity.x * axis > 0.0 and absf(velocity.x) >= max_speed * 0.70:
+	# Only a fresh press (or its one-use buffer) can jump. Holding never repeats.
+	if (jump_pressed or buffer_left > 0.0) and (grounded or coyote_left > 0.0):
+		var timing_offset := landing_elapsed - jump_press_age
+		var timed_hop := grounded and landing_elapsed <= 0.25 and timing_offset >= -HOP_EARLY_WINDOW - 0.0001 and timing_offset <= LAND_CHAIN_WINDOW + 0.0001
+		var moving_forward := velocity.x * axis > 0.0 and absf(velocity.x) >= max_speed * 0.70
+		if timed_hop and moving_forward:
 			velocity.x = signf(velocity.x) * minf(absf(velocity.x) + BOOST_PER_HOP, max_speed * BOOST_LIMIT_RATIO)
 			chain += 1
+			hop_feedback = "HOP %+d ms" % roundi(timing_offset * 1000.0)
 		else:
 			chain = 0
+			if grounded and landing_elapsed <= 0.25:
+				if not timed_hop:
+					hop_feedback = "EARLY" if timing_offset < -HOP_EARLY_WINDOW else "LATE"
+				else:
+					hop_feedback = "NEED SPEED"
+			else:
+				hop_feedback = "NORMAL JUMP"
+			if absf(velocity.x) > max_speed:
+				velocity.x = signf(velocity.x) * max_speed
 		velocity.y = -jump_speed if jump_held else -jump_speed * 0.42
 		coyote_left = 0.0
 		buffer_left = 0.0
 		landing_window = 0.0
+		landing_elapsed = 10.0
 		air_time = 0.0
 		jumps += 1
 	if Input.is_action_just_released("lab_jump") and velocity.y < -jump_speed * 0.42:
@@ -91,6 +115,7 @@ func _physics_process(delta: float) -> void:
 	if not grounded and is_on_floor():
 		if air_time >= 0.10:
 			landing_window = LAND_CHAIN_WINDOW
+			landing_elapsed = 0.0
 		air_time = 0.0
 	if is_on_wall():
 		chain = 0
@@ -118,7 +143,7 @@ func _update_horizontal(axis: float, grounded: bool, delta: float) -> void:
 		var drive := acceleration if grounded else acceleration * 0.55
 		velocity.x = move_toward(velocity.x, direction * max_speed, drive * delta)
 	elif grounded and landing_window <= 0.0:
-		velocity.x = move_toward(velocity.x, direction * max_speed, 650.0 * delta)
+		velocity.x = move_toward(velocity.x, direction * max_speed, 2200.0 * delta)
 	velocity.x = clampf(velocity.x, -max_speed * BOOST_LIMIT_RATIO, max_speed * BOOST_LIMIT_RATIO)
 
 func _draw() -> void:
