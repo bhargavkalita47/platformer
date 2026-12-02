@@ -151,3 +151,7 @@ Increase fatigue duration from 1.8 to 3.5 s, with 0.65 s of full grip at the def
 ## Iteration 36 — action camera
 
 Camera-only presentation pass. Nonlinear horizontal velocity lead up to 220 px (250 during dash), vertical lead follows rise and fall, with reduced lead at wall contact. Dynamic zoom out at speed (approximately 0.90 at high run momentum, 0.835 during peak dash burst), zoom in to 1.045–1.06 during charge, smooth asymmetric response/recovery. Small deterministic dash recoil and landing impact, not random shake. Physics-tick camera update, smoothing speed 16, world limits preserved; offset/zoom/follow state reset on checkpoint travel or respawn. Intensity slider 0–1.5, 0 disables added lead/zoom/impulses (standard camera smoothing remains). No controller or world geometry changes. Motion comfort and framing require browser playtesting; numbers are provisional.
+
+### Action camera tuning
+
+Playtest-selected default: camera intensity 0.50. All camera response curves and movement parameters remain unchanged.

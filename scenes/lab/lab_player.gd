@@ -1,7 +1,7 @@
 extends CharacterBody2D
 
 @export var max_speed: float = 600.0
-@export var camera_intensity: float = 1.0
+@export var camera_intensity: float = 0.5
 @export var acceleration: float = 5000.0
 @export var braking: float = 6000.0
 @export var air_acceleration: float = 7200.0
