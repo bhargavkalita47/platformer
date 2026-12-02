@@ -352,7 +352,7 @@ func _build_ui() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var title := Label.new()
 	title.position = Vector2(18, 14)
-	title.text = "GAMEPLAY LAB / 34 — TIGHTER WALL ROUTES"
+	title.text = "GAMEPLAY LAB / 35 — SOFTER WALL FATIGUE"
 	title.add_theme_font_size_override("font_size", 20)
 	root.add_child(title)
 	var help := Label.new()
@@ -442,7 +442,7 @@ func _build_ui() -> void:
 	_add_slider(list, "wall_climb_speed", "Wall climb speed", 100, 700, 5)
 	_add_slider(list, "wall_hug_speed", "Wall hug fall speed", 20, 260, 5)
 	_add_slider(list, "wall_repeat_strength", "Recovery hop strength", 0, 400, 5)
-	_add_slider(list, "wall_fatigue_duration", "Wall fatigue time (s)", 0.5, 4.0, 0.1)
+	_add_slider(list, "wall_fatigue_duration", "Wall fatigue time (s)", 0.5, 8.0, 0.1)
 	_add_slider(list, "jump_momentum_bonus", "Jump speed bonus", 0, 0.4, 0.01)
 	_add_slider(list, "gravity", "Gravity", 500, 3500, 25)
 	_add_slider(list, "fall_multiplier", "Fall gravity", 1, 2.5, 0.05)

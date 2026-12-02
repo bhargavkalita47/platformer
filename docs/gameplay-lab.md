@@ -143,3 +143,7 @@ Replace the hard same-side kick lockout with recovery hops. Fresh/alternating wa
 ## Iteration 34 — tighter wall routes
 
 Narrow the tutorial and canyon beginner gap from 150 to 110 px, canyon rhythm 190 to 130, challenge 220 to 150, mixed 200 to 140, express 180 to 120. Extend right-hand walls inward so outside faces, summits, approach routes and ground bypass remain intact. Recenter and narrow detached recovery islands to 40 px so side passages retain at least 40 px clearance (20 px player width). Nominal neutral full kick travel is roughly 100 px before stopping, assuming no obstacles or precision braking; beginner center travel is 90 px. Wider gaps reward deliberate away input. No controller changes. Geometry calculations are not a substitute for interactive playtesting.
+
+## Iteration 35 — softer wall fatigue
+
+Increase fatigue duration from 1.8 to 3.5 s, with 0.65 s of full grip at the default duration (scaled for short slider settings) and quadratic ease-in thereafter. Reduce initial wall-hug descent from 65 to 45 px/s and exhausted descent cap from 260 to 175 px/s. Existing recovery-hop ceiling still drifts downward at 30 px/s, and repeated wall hops cannot replenish grip. Alternating full kicks or ground contact reset fatigue as before. No change to wall gap geometry, kick strength, dash, or other physics. Values are provisional playtest defaults.

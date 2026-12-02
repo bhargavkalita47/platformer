@@ -25,9 +25,9 @@ extends CharacterBody2D
 @export var wall_neutral_speed: float = 360.0
 @export var wall_neutral_braking: float = 1100.0
 @export var wall_climb_speed: float = 320.0
-@export var wall_hug_speed: float = 65.0
+@export var wall_hug_speed: float = 45.0
 @export var wall_repeat_strength: float = 220.0
-@export var wall_fatigue_duration: float = 1.80
+@export var wall_fatigue_duration: float = 3.50
 @export var jump_momentum_bonus: float = 0.20
 @export var air_jump_multiplier: float = 0.85
 @export var slide_friction: float = 850.0
@@ -54,7 +54,8 @@ const WALL_VERTICAL_BONUS: float = 0.08
 const WALL_KICK_LOCK: float = 0.14
 const WALL_REPEAT_LOCK: float = 0.075
 const WALL_REPEAT_PUSH: float = 230.0
-const WALL_FATIGUE_SLIDE_SPEED: float = 260.0
+const WALL_FATIGUE_SLIDE_SPEED: float = 175.0
+const WALL_FATIGUE_GRACE: float = 0.65
 const WALL_FATIGUE_DRIFT: float = 30.0
 const WALL_APEX_BAND: float = 120.0
 const WALL_FALL_CAP: float = 1000.0
@@ -850,7 +851,12 @@ func _jump_launch_speed(horizontal_speed: float) -> float:
 	return jump_speed * (1.0 + jump_momentum_bonus * speed_ratio / BOOST_LIMIT_RATIO)
 
 func wall_fatigue_ratio() -> float:
-	return clampf(wall_fatigue_age / maxf(wall_fatigue_duration, 0.01), 0.0, 1.0) if previous_kick_side != 0 else 0.0
+	if previous_kick_side == 0:
+		return 0.0
+	# Preserve an initial grip window, then ease in fatigue instead of draining linearly.
+	var grace := minf(WALL_FATIGUE_GRACE, wall_fatigue_duration * 0.25)
+	var progress := clampf((wall_fatigue_age - grace) / maxf(wall_fatigue_duration - grace, 0.01), 0.0, 1.0)
+	return progress * progress
 
 func _repeat_ceiling() -> float:
 	return wall_repeat_ceiling_y + wall_fatigue_age * WALL_FATIGUE_DRIFT
