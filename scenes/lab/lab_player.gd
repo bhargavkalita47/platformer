@@ -25,6 +25,9 @@ extends CharacterBody2D
 @export var wall_neutral_speed: float = 360.0
 @export var wall_neutral_braking: float = 1100.0
 @export var wall_climb_speed: float = 320.0
+@export var wall_hug_speed: float = 65.0
+@export var wall_repeat_strength: float = 220.0
+@export var wall_fatigue_duration: float = 1.80
 @export var jump_momentum_bonus: float = 0.20
 @export var air_jump_multiplier: float = 0.85
 @export var slide_friction: float = 850.0
@@ -49,6 +52,10 @@ const WALL_HOP_BOOST: float = 35.0
 const WALL_HOP_CAP_RATIO: float = 1.25
 const WALL_VERTICAL_BONUS: float = 0.08
 const WALL_KICK_LOCK: float = 0.14
+const WALL_REPEAT_LOCK: float = 0.075
+const WALL_REPEAT_PUSH: float = 230.0
+const WALL_FATIGUE_SLIDE_SPEED: float = 260.0
+const WALL_FATIGUE_DRIFT: float = 30.0
 const WALL_APEX_BAND: float = 120.0
 const WALL_FALL_CAP: float = 1000.0
 const WALL_CLIMB_TIME: float = 0.30
@@ -84,6 +91,10 @@ var previous_kick_side: int = 0
 var wall_kick_flight: bool = false
 var wall_arc_active: bool = false
 var wall_ignore_toward: bool = false
+var wall_fatigue_age: float = 0.0
+var wall_repeat_active: bool = false
+var wall_repeat_flight: bool = false
+var wall_repeat_ceiling_y: float = 0.0
 
 const MAX_AIR_DASHES: int = 3
 const DASH_CHAIN_EARLY: float = 0.100
@@ -192,7 +203,12 @@ func reset_player() -> void:
 	wall_contact_side = 0
 	wall_contact_age = 10.0
 	previous_kick_side = 0
+	wall_fatigue_age = 0.0
+	wall_repeat_active = false
+	wall_repeat_flight = false
+	wall_repeat_ceiling_y = 0.0
 	wall_kick_flight = false
+	wall_repeat_flight = false
 	wall_arc_active = false
 	wall_ignore_toward = false
 	wall_state = ""
@@ -205,6 +221,8 @@ func _physics_process(delta: float) -> void:
 		queue_redraw()
 		return
 	var grounded := is_on_floor()
+	if not grounded and previous_kick_side != 0:
+		wall_fatigue_age += delta
 	precision_active = false
 	coyote_left = coyote_time if grounded else maxf(0.0, coyote_left - delta)
 	buffer_left = maxf(0.0, buffer_left - delta)
@@ -303,13 +321,8 @@ func _physics_process(delta: float) -> void:
 	elif not dash_allowed or jump_pressed:
 		dash_pending = false
 		dash_chain_queued = false
-	# A held climb direction must not instantly steer the kick back into its wall.
-	if wall_ignore_toward:
-		var toward_action: StringName = &"lab_right" if previous_kick_side > 0 else &"lab_left"
-		if axis * previous_kick_side <= 0.0 or Input.is_action_just_pressed(toward_action):
-			wall_ignore_toward = false
-		else:
-			axis = 0.0
+	# Held direction regains control after the short kick lock. This lets
+	# the player intentionally return to the same wall for a recovery hop.
 	if not is_zero_approx(axis):
 		facing = signf(axis)
 	wall_lock_left = maxf(0.0, wall_lock_left - delta)
@@ -327,7 +340,12 @@ func _physics_process(delta: float) -> void:
 		wall_contact_side = 0
 		wall_contact_age = 10.0
 		previous_kick_side = 0
+		wall_fatigue_age = 0.0
+		wall_repeat_active = false
+		wall_repeat_flight = false
+		wall_repeat_ceiling_y = 0.0
 		wall_kick_flight = false
+		wall_repeat_flight = false
 		wall_arc_active = false
 		wall_ignore_toward = false
 	elif wall_side != 0:
@@ -377,12 +395,20 @@ func _physics_process(delta: float) -> void:
 				if velocity.y > -climb_speed:
 					velocity.y = move_toward(velocity.y, -climb_speed, WALL_CLIMB_ACCELERATION * delta)
 				wall_state = "CLIMB"
-			elif velocity.y > 0.0 and not Input.is_action_pressed("lab_down"):
-				velocity.y = minf(velocity.y, WALL_SLIDE_SPEED)
-				wall_state = "WALL SLIDE"
+			elif velocity.y > 0.0 and not down_held:
+				var grip_speed := wall_hug_speed
+				if wall_side == previous_kick_side:
+					grip_speed = lerpf(wall_hug_speed, WALL_FATIGUE_SLIDE_SPEED, wall_fatigue_ratio())
+				velocity.y = minf(velocity.y, grip_speed)
+				if axis * wall_side > 0.0:
+					velocity.x = wall_side * 90.0
+				wall_state = "WALL FATIGUE" if wall_side == previous_kick_side and wall_fatigue_ratio() >= 0.95 else "WALL HUG"
+		# Never snap the player: only limit upward velocity in a repeat-hop arc.
+		if wall_repeat_flight and velocity.y < 0.0:
+			velocity.y = maxf(velocity.y, minf(0.0, (_repeat_ceiling() - global_position.y) / delta))
 	# Only a fresh press (or its one-use buffer) can jump. Holding never repeats.
 	var wants_jump := jump_pressed or buffer_left > 0.0
-	var can_wall_kick := not grounded and wall_lock_left <= 0.0 and wall_grace_left > 0.0 and last_wall_side != 0 and last_wall_side != previous_kick_side
+	var can_wall_kick := not grounded and wall_lock_left <= 0.0 and wall_grace_left > 0.0 and last_wall_side != 0
 	if wants_jump and can_wall_kick:
 		_wall_kick(axis)
 	elif wants_jump and (grounded or coyote_left > 0.0) and (not crouched or _can_stand()):
@@ -414,10 +440,6 @@ func _physics_process(delta: float) -> void:
 		landing_elapsed = 10.0
 		air_time = 0.0
 		jumps += 1
-	elif not grounded and wants_jump and wall_side != 0 and wall_side == previous_kick_side and axis * wall_side >= 0.0:
-		# Do not spend a double jump or leave a stale buffer against a spent wall.
-		buffer_left = 0.0
-		hop_feedback = "WALL SPENT — LAND OR SWITCH"
 	elif not grounded and jump_pressed and air_jump_available and not _landing_imminent() and not _wall_arrival_imminent():
 		# Do not consume a second jump for a near-landing buffered bunny-hop input.
 		_air_jump()
@@ -438,7 +460,12 @@ func _physics_process(delta: float) -> void:
 		air_dashes_left = MAX_AIR_DASHES
 		wall_chain = 0
 		previous_kick_side = 0
+		wall_fatigue_age = 0.0
+		wall_repeat_active = false
+		wall_repeat_flight = false
+		wall_repeat_ceiling_y = 0.0
 		wall_kick_flight = false
+		wall_repeat_flight = false
 		wall_arc_active = false
 		wall_ignore_toward = false
 		air_jump_available = true
@@ -461,9 +488,14 @@ func _start_dash_jump(direction: float, axis: float, delta: float) -> void:
 	sliding = false
 	down_ground_latched = false
 	wall_kick_flight = false
+	wall_repeat_flight = false
 	wall_arc_active = false
 	wall_ignore_toward = false
 	previous_kick_side = 0
+	wall_fatigue_age = 0.0
+	wall_repeat_active = false
+	wall_repeat_flight = false
+	wall_repeat_ceiling_y = 0.0
 	wall_lock_left = 0.0
 	wall_grace_left = 0.0
 	wall_climb_left = WALL_CLIMB_TIME
@@ -537,7 +569,12 @@ func _start_dash(axis: float, grounded: bool, charged: bool, chained: bool) -> v
 	# Air dashes do not refill the wall that was already used.
 	if grounded:
 		previous_kick_side = 0
+		wall_fatigue_age = 0.0
+		wall_repeat_active = false
+		wall_repeat_flight = false
+		wall_repeat_ceiling_y = 0.0
 	wall_kick_flight = false
+	wall_repeat_flight = false
 	wall_arc_active = false
 	wall_ignore_toward = false
 	chain = 0
@@ -616,9 +653,14 @@ func _update_dash(delta: float) -> void:
 		air_dashes_left = MAX_AIR_DASHES
 		air_jump_available = true
 		previous_kick_side = 0
+		wall_fatigue_age = 0.0
+		wall_repeat_active = false
+		wall_repeat_flight = false
+		wall_repeat_ceiling_y = 0.0
 		wall_climb_left = WALL_CLIMB_TIME
 		climb_wall_side = 0
 		wall_kick_flight = false
+		wall_repeat_flight = false
 		wall_arc_active = false
 		wall_ignore_toward = false
 		if not was_grounded:
@@ -738,6 +780,7 @@ func _landing_imminent() -> bool:
 func _air_jump() -> void:
 	dash_jump_flight = false
 	wall_arc_active = false
+	wall_repeat_flight = false
 	air_jump_available = false
 	velocity.y = -_jump_launch_speed(absf(velocity.x)) * air_jump_multiplier
 	coyote_left = 0.0
@@ -753,7 +796,7 @@ func _wall_arrival_imminent() -> bool:
 		return false
 	# Preserve a press on the opposite wall even if the old kick lock has
 	# not quite expired yet (especially in the narrow tutorial shaft).
-	if previous_kick_side != 0 and _probe_wall(-previous_kick_side):
+	if previous_kick_side != 0 and (_probe_wall(-previous_kick_side) or _probe_wall(previous_kick_side)):
 		return true
 	if absf(velocity.x) < 1.0:
 		return false
@@ -762,7 +805,7 @@ func _wall_arrival_imminent() -> bool:
 	if not test_move(global_transform, velocity * horizon, hit):
 		return false
 	var normal := hit.get_normal()
-	return absf(normal.x) > 0.9 and -int(signf(normal.x)) != previous_kick_side
+	return absf(normal.x) > 0.9
 
 func _note_wall_contact(side: int) -> void:
 	# The timer starts on first contact, not on every frame spent touching the wall.
@@ -794,7 +837,7 @@ func _find_wall(axis: float) -> int:
 func _remember_wall(side: int, approach_speed: float) -> void:
 	if climb_wall_side != side:
 		climb_wall_side = side
-		wall_climb_left = WALL_CLIMB_TIME
+		wall_climb_left = 0.0 if side == previous_kick_side else WALL_CLIMB_TIME
 		wall_approach_speed = approach_speed
 	else:
 		wall_approach_speed = maxf(wall_approach_speed, approach_speed)
@@ -806,12 +849,24 @@ func _jump_launch_speed(horizontal_speed: float) -> float:
 	var speed_ratio := clampf(horizontal_speed / max_speed, 0.0, BOOST_LIMIT_RATIO)
 	return jump_speed * (1.0 + jump_momentum_bonus * speed_ratio / BOOST_LIMIT_RATIO)
 
+func wall_fatigue_ratio() -> float:
+	return clampf(wall_fatigue_age / maxf(wall_fatigue_duration, 0.01), 0.0, 1.0) if previous_kick_side != 0 else 0.0
+
+func _repeat_ceiling() -> float:
+	return wall_repeat_ceiling_y + wall_fatigue_age * WALL_FATIGUE_DRIFT
+
 func _wall_kick(axis: float) -> void:
 	dash_jump_flight = false
 	var kick_side := last_wall_side
 	var away := -float(kick_side)
 	var timing_offset := wall_contact_age - jump_press_age
 	var alternating := previous_kick_side == 0 or previous_kick_side != kick_side
+	if not alternating:
+		_repeat_wall_kick(axis, kick_side)
+		return
+	wall_fatigue_age = 0.0
+	wall_repeat_active = false
+	wall_repeat_flight = false
 	var timed := alternating and wall_contact_age <= 0.25 and timing_offset >= -WALL_HOP_EARLY - 0.0001 and timing_offset <= WALL_HOP_LATE + 0.0001
 	var incoming := maxf(wall_approach_speed, absf(velocity.x))
 	var wall_cap := max_speed * WALL_HOP_CAP_RATIO
@@ -830,8 +885,8 @@ func _wall_kick(axis: float) -> void:
 	previous_kick_side = kick_side
 	wall_kick_flight = true
 	wall_arc_active = true
-	wall_ignore_toward = axis * kick_side > 0.0
-	# This wall cannot provide another climb burst or kick until a valid reset.
+	wall_ignore_toward = false
+	# This wall cannot provide another automatic upward climb burst until a valid reset.
 	wall_climb_left = 0.0
 	wall_contact_side = 0
 	wall_contact_age = 10.0
@@ -853,6 +908,45 @@ func _wall_kick(axis: float) -> void:
 	jumps += 1
 	wall_jumps += 1
 	wall_state = "WALL HOP" if wall_chain > 0 else "WALL KICK"
+
+func _repeat_wall_kick(axis: float, kick_side: int) -> void:
+	# Repeated same-side hops can regain position, but cannot ratchet the apex upward.
+	# Time spent away from the wall or dashing does not restore the grip.
+	if not wall_repeat_active:
+		wall_repeat_active = true
+		wall_repeat_ceiling_y = global_position.y - 12.0 - wall_fatigue_age * WALL_FATIGUE_DRIFT
+	var away := -float(kick_side)
+	var fatigue := wall_fatigue_ratio()
+	var headroom := maxf(0.0, global_position.y - _repeat_ceiling())
+	var rise_speed := minf(wall_repeat_strength * (1.0 - fatigue), sqrt(2.0 * gravity * headroom))
+	# Account for the launch tick, which moves before the next gravity update.
+	rise_speed = minf(rise_speed, headroom * float(Engine.physics_ticks_per_second))
+	var directed := axis * away > 0.0
+	velocity.x = away * (maxf(WALL_REPEAT_PUSH, wall_neutral_speed) if directed else WALL_REPEAT_PUSH)
+	velocity.y = -rise_speed
+	wall_kick_flight = true
+	wall_arc_active = false
+	wall_repeat_flight = true
+	wall_ignore_toward = false
+	wall_climb_left = 0.0
+	wall_lock_left = WALL_REPEAT_LOCK
+	wall_grace_left = 0.0
+	wall_contact_side = 0
+	wall_contact_age = 10.0
+	wall_approach_speed = 0.0
+	wall_side = 0
+	facing = away
+	coyote_left = 0.0
+	buffer_left = 0.0
+	landing_window = 0.0
+	landing_elapsed = 10.0
+	air_time = 0.0
+	chain = 0
+	wall_chain = 0
+	jumps += 1
+	wall_jumps += 1
+	hop_feedback = "WALL RECOVERY %d%%" % roundi((1.0 - fatigue) * 100.0)
+	wall_state = "RECOVERY HOP"
 
 func _update_horizontal(axis: float, grounded: bool, delta: float) -> void:
 	if not grounded:
@@ -939,11 +1033,14 @@ func _draw() -> void:
 		for i in range(1, 4):
 			var start := Vector2(-travel * (14.0 + i * 9.0), -12.0 + i * 7.0)
 			draw_line(start, start - Vector2(travel * (8.0 + strength * 12.0), 0.0), Color(0.43, 0.73, 0.66, (strength - 0.45) * 0.45 / i), 2.0)
-	if wall_state == "CLIMB" or wall_state == "WALL SLIDE":
+	if wall_state == "CLIMB" or wall_state == "WALL HUG" or wall_state == "WALL FATIGUE":
 		draw_line(Vector2(wall_side * 13, -18), Vector2(wall_side * 13, 18), Color("#f1c77c"), 3.0)
 	if dash_left > 0.0:
 		for i in range(1, 5):
 			draw_rect(Rect2(-10.0 - dash_direction * float(i) * 16.0, -18.0, 20.0, 36.0), Color(0.43, 0.73, 0.66, 0.25 / float(i)))
+	if wall_side != 0 and wall_side == previous_kick_side:
+		draw_rect(Rect2(-14.0, -27.0, 28.0, 3.0), Color("#354650"))
+		draw_rect(Rect2(-14.0, -27.0, 28.0 * (1.0 - wall_fatigue_ratio()), 3.0), Color("#f1c77c"))
 	var top := 0.0 if crouched else -18.0
 	var height := CROUCH_HEIGHT if crouched else STAND_HEIGHT
 	if dash_windup_left > 0.0:
