@@ -380,7 +380,7 @@ func _build_ui() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var title := Label.new()
 	title.position = Vector2(18, 14)
-	title.text = "GAMEPLAY LAB / 40 — COMBAT LAB"
+	title.text = "GAMEPLAY LAB / 41 — MOUSE INPUT"
 	title.add_theme_font_size_override("font_size", 20)
 	root.add_child(title)
 	var help := Label.new()
@@ -545,4 +545,4 @@ func _process(_delta: float) -> void:
 				break
 	if Input.is_action_just_pressed("lab_panel"):
 		panel.visible = not panel.visible
-	telemetry.text = "SPEED %4.0f  |  PEAK %4.0f  |  %s  |  CHAIN x%d  |  WALL x%d / GRIP %d%%  |  AIR JUMP %d/1  |  DASH %s %d/3  |  %s  |  SLIDE %.0f px" % [absf(player.velocity.x), player.peak_speed, ("SLIDE" if player.sliding else ("DUCK" if player.crouched else "GROUND")) if player.is_on_floor() else (player.wall_state if not player.wall_state.is_empty() else ("AIR BRAKE" if player.precision_active else ("DASH JUMP" if player.dash_jump_flight else "AIR"))), player.chain, player.wall_chain, roundi((1.0 - player.wall_fatigue_ratio()) * 100.0), 1 if player.air_jump_available else 0, (("CHARGE %d%%" % roundi(player.dash_charge_ratio * 100.0)) if player.dash_windup_left > 0.0 else (("INVULN / TURN" if player.dash_turn_queued else ("LONG" if player.dash_charged else "SHORT")) if player.is_invulnerable() else ("RECOVER %.2fs" % player.dash_cooldown_left if player.dash_cooldown_left > 0.0 else ("READY" if player.is_on_floor() or player.air_dashes_left > 0 else "SPENT")))), player.air_dashes_left, player.hop_feedback, player.slide_distance] + "\nCOMBAT  " + player.combat.status()
+	telemetry.text = "SPEED %4.0f  |  PEAK %4.0f  |  %s  |  CHAIN x%d  |  WALL x%d / GRIP %d%%  |  AIR JUMP %d/1  |  DASH %s %d/3  |  %s  |  SLIDE %.0f px" % [absf(player.velocity.x), player.peak_speed, ("SLIDE" if player.sliding else ("DUCK" if player.crouched else "GROUND")) if player.is_on_floor() else (player.wall_state if not player.wall_state.is_empty() else ("AIR BRAKE" if player.precision_active else ("DASH JUMP" if player.dash_jump_flight else "AIR"))), player.chain, player.wall_chain, roundi((1.0 - player.wall_fatigue_ratio()) * 100.0), 1 if player.air_jump_available else 0, (("CHARGE %d%%" % roundi(player.dash_charge_ratio * 100.0)) if player.dash_windup_left > 0.0 else (("INVULN / TURN" if player.dash_turn_queued else ("LONG" if player.dash_charged else "SHORT")) if player.is_invulnerable() else ("RECOVER %.2fs" % player.dash_cooldown_left if player.dash_cooldown_left > 0.0 else ("READY" if player.is_on_floor() or player.air_dashes_left > 0 else "SPENT")))), player.air_dashes_left, player.hop_feedback, player.slide_distance] + "\nCOMBAT  " + player.combat.status() + "  |  INPUT %s #%d" % [player.combat_input_feedback, player.combat_input_count]

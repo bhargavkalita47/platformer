@@ -4,6 +4,12 @@ signal respawned
 const CombatSystem = preload("res://scenes/combat/fighter_combat.gd")
 var combat
 var dodge_after_stun: bool = false
+var mouse_light_queued: bool = false
+var mouse_heavy_queued: bool = false
+var mouse_left_previous: bool = false
+var mouse_right_previous: bool = false
+var combat_input_feedback: String = "—"
+var combat_input_count: int = 0
 @export var custom_fall_limit: float = 0.0
 
 @export var max_speed: float = 600.0
@@ -229,6 +235,10 @@ func reset_player() -> void:
 	if combat != null:
 		combat.reset()
 	dodge_after_stun = false
+	mouse_light_queued = false
+	mouse_heavy_queued = false
+	mouse_left_previous = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	mouse_right_previous = Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 	respawned.emit()
 
 func _physics_process(delta: float) -> void:
@@ -257,8 +267,21 @@ func _physics_process(delta: float) -> void:
 	if grounded:
 		air_dashes_left = MAX_AIR_DASHES
 		dash_jump_flight = false
-	var light := Input.is_action_just_pressed("combat_light")
-	var heavy := Input.is_action_just_pressed("combat_heavy")
+	# Mouse events are latched until physics consumes them. Polling also catches
+	# a held click when the web canvas regains focus. Keyboard uses its own edges.
+	var left_now := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	var right_now := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	var mouse_light := mouse_light_queued or (left_now and not mouse_left_previous)
+	var mouse_heavy := mouse_heavy_queued or (right_now and not mouse_right_previous)
+	mouse_light_queued = false
+	mouse_heavy_queued = false
+	mouse_left_previous = left_now
+	mouse_right_previous = right_now
+	var light := Input.is_action_just_pressed("combat_light") or mouse_light
+	var heavy := Input.is_action_just_pressed("combat_heavy") or mouse_heavy
+	if light or heavy:
+		combat_input_count += 1
+		combat_input_feedback = ("RMB" if mouse_heavy else "LMB") if mouse_heavy or mouse_light else ("K" if heavy else "J")
 	var dodge := Input.is_action_just_pressed("combat_dodge")
 	var held := Input.is_action_pressed("combat_dodge")
 	var vertical := float(Input.is_action_pressed("lab_down")) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP))
@@ -270,7 +293,7 @@ func _physics_process(delta: float) -> void:
 		combat.debug_hitboxes = not combat.debug_hitboxes
 	combat.facing = facing if not combat.is_busy() else combat.facing
 	var allow_combat := dash_left <= 0.0 and dash_windup_left <= 0.0 and (not crouched or _can_stand())
-	if combat.tick(delta, dash_axis, vertical, light, heavy, Input.is_action_pressed("combat_heavy"), dodge, dodge_after_stun, allow_combat):
+	if combat.tick(delta, dash_axis, vertical, light, heavy, (Input.is_action_pressed("combat_heavy") or right_now), dodge, dodge_after_stun, allow_combat):
 		if combat.dodge_left > 0:
 			dodge_after_stun = false
 		facing = combat.facing
@@ -630,6 +653,16 @@ func _capture_dash_turn(axis: float) -> void:
 		dash_turn_queued = true
 	elif Input.is_action_just_pressed(forward_action):
 		dash_turn_queued = false
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		var click := event as InputEventMouseButton
+		if not click.pressed:
+			return
+		if click.button_index == MOUSE_BUTTON_LEFT:
+			mouse_light_queued = true
+		elif click.button_index == MOUSE_BUTTON_RIGHT:
+			mouse_heavy_queued = true
 
 func _bind_combat_inputs() -> void:
 	for pair in [["combat_light", KEY_J], ["combat_heavy", KEY_K], ["combat_dodge", KEY_CTRL], ["combat_debug", KEY_F3]]:

@@ -455,7 +455,7 @@ func _process(delta: float) -> void:
 		flash_left = maxf(0.0, flash_left - delta)
 		flash_label.modulate.a = minf(1.0, flash_left * 2.0)
 	progress.value = maxf(progress.value, at.x)
-	status_label.text = "ECHOES  %d/3   ·   FALLS  %d\n%s" % [_echo_count(), deaths, player.combat.status()]
+	status_label.text = "ECHOES  %d/3   ·   FALLS  %d\n%s" % [_echo_count(), deaths, player.combat.status()] + "\nINPUT %s #%d" % [player.combat_input_feedback, player.combat_input_count]
 	if at.x >= END_X - 35.0 and at.x <= END_X + 60.0 and player.is_on_floor() and absf(at.y - 442.0) <= 28.0:
 		_complete()
 
