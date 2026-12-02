@@ -1,10 +1,10 @@
 extends CharacterBody2D
 
-@export var max_speed: float = 540.0
-@export var acceleration: float = 4200.0
-@export var braking: float = 2800.0
+@export var max_speed: float = 600.0
+@export var acceleration: float = 5000.0
+@export var braking: float = 6000.0
 @export var jump_speed: float = 600.0
-@export var jump_momentum_bonus: float = 0.15
+@export var jump_momentum_bonus: float = 0.20
 @export var air_jump_multiplier: float = 0.85
 @export var slide_friction: float = 850.0
 @export var gravity: float = 2100.0

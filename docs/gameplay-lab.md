@@ -47,3 +47,7 @@ A fresh jump press in the air grants one extra jump per airtime, recharged on gr
 ## Iteration 11 — contextual duck and momentum slide
 
 S/Down on ground crouches if nearly stationary; at 100 px/s or faster it starts a slide at actual current speed without a boost. Hold down to slide with 850 px/s² friction; opposing direction brakes harder. At low speed the slide ends in crouch, which supports slow crawling. Releasing down exits if standing clearance permits, otherwise the reduced collision shape remains active. Body height is halved from 36 to 18 px while feet stay fixed. Jumping from a slide preserves speed, provided overhead clearance permits standing. S in air still fast-falls, and held down can enter a slide on landing. HUD reports posture and traveled slide distance. A 24 px-high tunnel at x=6250 tests collision clearance. Normal jumps, wall traversal, and timed hops retain their existing values. Slide friction is adjustable in the lab.
+
+## Iteration 12 — player-tuned movement baseline
+
+Use the exact values selected in the playtest tuning panel as the new defaults: run speed 600, acceleration 5000, ground braking 6000, slide friction 850, base jump strength 600, jump momentum bonus 0.20, gravity 2100, fall multiplier 1.55, coyote time 0.10 s, jump buffer 0.12 s. The panel initializes from these exports, and Restore defaults returns to them. Existing mechanics, input scheme and other parameters are unchanged. Maximum chained speed now 900 px/s (existing 1.5 multiplier). Future tuning starts here.
