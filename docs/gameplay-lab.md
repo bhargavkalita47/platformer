@@ -95,3 +95,7 @@ E tap starts the existing normal dash (ground 0.14 s / air 0.12 s). Holding E co
 ## Dash keybind update
 
 Shift replaces E for all ground and air dash actions, including tap, hold, invulnerability and buffered exit turns. No dash physics changes.
+
+## Iteration 23 — expanded mechanics playground
+
+Expand the connected greybox from 7,800 to 26,400 px wide, with camera limits extending to y=-1900. Keep the original tests and shaft. Beyond them add progressive 180/280/380/460 px gaps, 100-to-35 px precision pillars, short/long low tunnels, 150/260/350 px wall pairs including a tall shaft, dash gaps and a mixed traversal course. No attached summit shelves or automatic vaults. Nine station shortcuts (1–9), a station selector, automatic checkpoint marking on walking past the spawn, and R/fall reset to selected checkpoint. Existing G/T shortcuts map to the same original stations. Preserve the controller and tuning exactly; only world layout, navigation, and camera bounds are edited. Course distances are deliberately varied and not all have been human-playtested.

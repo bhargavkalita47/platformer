@@ -1,8 +1,23 @@
 extends Node2D
 
 const PlayerScene = preload("res://scenes/lab/lab_player.tscn")
-const WORLD_WIDTH = 7800
+const WORLD_WIDTH = 26400
+const WORLD_TOP = -1900
 const FLOOR_Y = 460
+const STATIONS = [
+	{"name": "01 / Foundation", "spawn": Vector2(100, 442)},
+	{"name": "02 / Momentum runway", "spawn": Vector2(2700, 442)},
+	{"name": "03 / Original wall shaft", "spawn": Vector2(7165, 442)},
+	{"name": "04 / Gap gauntlet", "spawn": Vector2(8000, 442)},
+	{"name": "05 / Precision platforms", "spawn": Vector2(11620, 442)},
+	{"name": "06 / Slide tunnels", "spawn": Vector2(14200, 442)},
+	{"name": "07 / Wall-hop canyon", "spawn": Vector2(17000, 442)},
+	{"name": "08 / Dash course", "spawn": Vector2(19900, 442)},
+	{"name": "09 / Mixed traversal", "spawn": Vector2(22600, 442)}
+]
+var checkpoint_index: int = 0
+var station_picker: OptionButton
+var checkpoint_label: Label
 var player
 var telemetry: Label
 var panel: PanelContainer
@@ -19,6 +34,9 @@ func _enter_tree() -> void:
 	_bind_action("lab_reset", [KEY_R])
 	_bind_action("lab_runway", [KEY_T])
 	_bind_action("lab_panel", [KEY_TAB])
+	var station_keys := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9]
+	for i in range(STATIONS.size()):
+		_bind_action(StringName("lab_zone_%d" % i), [station_keys[i]])
 
 func _bind_action(action: StringName, keys: Array) -> void:
 	if not InputMap.has_action(action):
@@ -53,7 +71,7 @@ func _build_world() -> void:
 	_platform(Rect2(2140, 290, 100, 18))
 	_platform(Rect2(2290, 235, 160, 18))
 	_platform(Rect2(-30, -40, 30, 590))
-	_platform(Rect2(7800, -1100, 30, 1650))
+	_platform(Rect2(WORLD_WIDTH, WORLD_TOP, 30, 2450))
 	# A separate vertical station, with 230 px between the climbable inner faces.
 	_platform(Rect2(6980, -700, 70, 1160))
 	_platform(Rect2(7280, -850, 70, 1310))
@@ -71,6 +89,127 @@ func _build_world() -> void:
 	_world_label("08 / MAXIMUM SPEED TEST", Vector2(5100, 405))
 	_platform(Rect2(6250, 408, 160, 28))
 	_world_label("10 / LOW CLEARANCE — SLIDE OR DUCK", Vector2(6050, 375))
+	_build_gap_course()
+	_build_precision_course()
+	_build_slide_course()
+	_build_wall_canyon()
+	_build_dash_course()
+	_build_mixed_course()
+	for i in range(STATIONS.size()):
+		var station: Dictionary = STATIONS[i]
+		var at: Vector2 = station["spawn"]
+		_world_label("%d  /  CHECKPOINT" % (i + 1), at + Vector2(-65, -60))
+
+func _build_gap_course() -> void:
+	# Increasing gaps on otherwise unobstructed ground. All distances in world pixels.
+	for rect in [
+		Rect2(7800, 460, 640, 90),
+		Rect2(8620, 460, 540, 90),
+		Rect2(9440, 460, 400, 90),
+		Rect2(10220, 460, 420, 90),
+		Rect2(11100, 460, 400, 90)
+	]:
+		_platform(rect)
+	_world_label("04 / GAP GAUNTLET — RUN / HOP / DOUBLE JUMP / DASH", Vector2(7920, 330))
+	_world_label("180", Vector2(8460, 420))
+	_world_label("280", Vector2(9210, 420))
+	_world_label("380", Vector2(9910, 420))
+	_world_label("460", Vector2(10760, 420))
+
+func _build_precision_course() -> void:
+	_platform(Rect2(11500, 460, 2600, 90))
+	# Freestanding narrow pillars with progressively tighter landings.
+	for rect in [
+		Rect2(11860, 380, 100, 80), Rect2(12080, 305, 70, 155),
+		Rect2(12280, 230, 55, 230), Rect2(12510, 155, 45, 305),
+		Rect2(12740, 230, 35, 230), Rect2(12970, 310, 70, 150),
+		Rect2(13210, 385, 110, 75), Rect2(13530, 270, 85, 190),
+		Rect2(13770, 190, 65, 270)
+	]:
+		_platform(rect)
+	_world_label("05 / PRECISION — LAND ON 100 / 70 / 55 / 45 / 35 PX TOPS", Vector2(11600, 90))
+	_world_label("RELEASE DIRECTION TO BRAKE", Vector2(12400, 90))
+
+func _build_slide_course() -> void:
+	_platform(Rect2(14100, 460, 2800, 90))
+	# Actual solid roofs, varying lengths and clearances, with room to regain speed.
+	for rect in [
+		Rect2(14430, 410, 180, 26), Rect2(14930, 400, 300, 36),
+		Rect2(15560, 405, 400, 32), Rect2(16220, 380, 120, 56),
+		Rect2(16510, 410, 190, 26)
+	]:
+		_platform(rect)
+	_world_label("06 / SLIDE TUNNELS — 23–24 PX CLEARANCE", Vector2(14210, 350))
+	_world_label("SHORT", Vector2(14430, 385))
+	_world_label("LONG", Vector2(15560, 375))
+	_world_label("SLIDE / RELEASE / JUMP", Vector2(16200, 340))
+
+func _build_wall_canyon() -> void:
+	_platform(Rect2(16900, 460, 2900, 90))
+	# Three wall pairs: tighter spacing, medium spacing, tall wide shaft.
+	# No projecting summit shelves. Each wall has a solid, narrow top.
+	for rect in [
+		Rect2(17250, 130, 70, 330), Rect2(17470, 20, 70, 440),
+		Rect2(17900, -230, 70, 690), Rect2(18230, -360, 70, 820),
+		Rect2(18800, -1350, 90, 1810), Rect2(19240, -1500, 90, 1960)
+	]:
+		_platform(rect)
+	# Isolated stepping platforms on the approaches (not attached to walls).
+	for rect in [
+		Rect2(17660, 220, 110, 18), Rect2(17780, 65, 90, 18),
+		Rect2(18500, 270, 110, 18), Rect2(18620, 100, 100, 18),
+		Rect2(18680, -65, 90, 18), Rect2(18620, -230, 90, 18),
+		Rect2(18700, -395, 75, 18), Rect2(18600, -560, 100, 18),
+		Rect2(18700, -725, 75, 18), Rect2(18600, -890, 100, 18),
+		Rect2(18700, -1055, 75, 18), Rect2(18600, -1220, 100, 18)
+	]:
+		_platform(rect)
+	_world_label("07 / WALL-HOP CANYON", Vector2(17020, 345))
+	_world_label("150 PX", Vector2(17335, 385))
+	_world_label("260 PX", Vector2(18000, 385))
+	_world_label("350 PX / TALL SHAFT", Vector2(18900, 385))
+	_world_label("TIMED WALL HOPS / PRECISION SUMMIT", Vector2(18920, -1550))
+
+func _build_dash_course() -> void:
+	for rect in [
+		Rect2(19800, 460, 760, 90), Rect2(20780, 460, 390, 90),
+		Rect2(21520, 460, 380, 90), Rect2(22340, 460, 160, 90),
+		Rect2(20100, 340, 130, 20), Rect2(20920, 310, 85, 150),
+		Rect2(21600, 255, 110, 205)
+	]:
+		_platform(rect)
+	_world_label("08 / DASH COURSE — TAP VS HOLD SHIFT", Vector2(19900, 300))
+	_world_label("220 PX", Vector2(20580, 415))
+	_world_label("350 PX", Vector2(21210, 415))
+	_world_label("440 PX", Vector2(21960, 415))
+	_world_label("DASH / TURN / JUMP CANCEL", Vector2(19900, 260))
+
+func _build_mixed_course() -> void:
+	_platform(Rect2(22500, 460, 3900, 90))
+	# Open interconnected course with both floor-level and elevated routes.
+	for rect in [
+		Rect2(22950, 410, 200, 26),
+		Rect2(23400, 320, 100, 140),
+		Rect2(23630, 200, 75, 260),
+		Rect2(23870, 90, 90, 370),
+		Rect2(24160, -110, 75, 570),
+		Rect2(24460, -260, 75, 720),
+		Rect2(24750, 120, 100, 340),
+		Rect2(25000, 300, 110, 160),
+		Rect2(25400, 410, 220, 26),
+		Rect2(25800, 320, 100, 140)
+	]:
+		_platform(rect)
+	for rect in [
+		Rect2(23200, 365, 100, 18), Rect2(24020, 10, 80, 18),
+		Rect2(24630, -80, 75, 18), Rect2(25230, 195, 95, 18),
+		Rect2(26050, 210, 70, 18)
+	]:
+		_platform(rect)
+	_world_label("09 / MIXED TRAVERSAL — CHAIN EVERYTHING", Vector2(22600, 325))
+	_world_label("SLIDE → JUMP → DASH → WALL KICK → LAND", Vector2(23200, 60))
+	_world_label("FINISH / FREE PRACTICE", Vector2(26020, 380))
+
 
 func _platform(rect: Rect2, one_way: bool = false) -> void:
 	var body := StaticBody2D.new()
@@ -103,8 +242,8 @@ func _world_label(value: String, at: Vector2) -> void:
 
 func _draw() -> void:
 	for x in range(0, WORLD_WIDTH, 40):
-		draw_line(Vector2(x, -1100), Vector2(x, 590), Color(0.35, 0.5, 0.55, 0.10))
-	for y in range(-1100, 590, 40):
+		draw_line(Vector2(x, WORLD_TOP), Vector2(x, 590), Color(0.35, 0.5, 0.55, 0.10))
+	for y in range(WORLD_TOP, 590, 40):
 		draw_line(Vector2(0, y), Vector2(WORLD_WIDTH, y), Color(0.35, 0.5, 0.55, 0.10))
 
 func _build_ui() -> void:
@@ -116,7 +255,7 @@ func _build_ui() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var title := Label.new()
 	title.position = Vector2(18, 14)
-	title.text = "GAMEPLAY LAB / 22 — VARIABLE DASH & TURN"
+	title.text = "GAMEPLAY LAB / 23 — EXPANDED PLAYGROUND"
 	title.add_theme_font_size_override("font_size", 20)
 	root.add_child(title)
 	var help := Label.new()
@@ -129,6 +268,28 @@ func _build_ui() -> void:
 	telemetry.position = Vector2(18, 64)
 	telemetry.add_theme_font_size_override("font_size", 13)
 	root.add_child(telemetry)
+
+	var station_ui := VBoxContainer.new()
+	root.add_child(station_ui)
+	station_ui.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	station_ui.offset_left = 18
+	station_ui.offset_right = 280
+	station_ui.offset_top = -72
+	station_ui.offset_bottom = -14
+	checkpoint_label = Label.new()
+	checkpoint_label.add_theme_font_size_override("font_size", 12)
+	checkpoint_label.text = "CHECKPOINT / 01"
+	station_ui.add_child(checkpoint_label)
+	station_picker = OptionButton.new()
+	station_picker.focus_mode = Control.FOCUS_NONE
+	for station in STATIONS:
+		station_picker.add_item(station["name"])
+	station_picker.item_selected.connect(_travel_to_station)
+	station_ui.add_child(station_picker)
+	var shortcut := Label.new()
+	shortcut.text = "1–9 jump to station · R retry checkpoint · Tab tuning"
+	shortcut.add_theme_font_size_override("font_size", 11)
+	station_ui.add_child(shortcut)
 
 	panel = PanelContainer.new()
 	root.add_child(panel)
@@ -214,15 +375,33 @@ func _reset_tuning() -> void:
 	for property in sliders:
 		sliders[property].value = defaults[property]
 
+func _set_checkpoint(index: int) -> void:
+	checkpoint_index = index
+	player.spawn_position = STATIONS[index]["spawn"]
+	station_picker.select(index)
+	checkpoint_label.text = "CHECKPOINT / %02d" % (index + 1)
+
+func _travel_to_station(index: int) -> void:
+	_set_checkpoint(index)
+	player.reset_player()
+	player.camera.reset_smoothing()
+
 func _process(_delta: float) -> void:
 	if Input.is_action_just_pressed("lab_shaft"):
-		player.reset_player()
-		player.global_position = Vector2(7165, FLOOR_Y - 18)
-		player.camera.reset_smoothing()
+		_travel_to_station(2)
 	if Input.is_action_just_pressed("lab_runway"):
-		player.reset_player()
-		player.global_position = Vector2(2700, FLOOR_Y - 18)
-		player.camera.reset_smoothing()
+		_travel_to_station(1)
+	for i in range(STATIONS.size()):
+		if Input.is_action_just_pressed(StringName("lab_zone_%d" % i)):
+			_travel_to_station(i)
+			break
+	# Passing a marked checkpoint on foot changes the local retry point.
+	if player.is_on_floor():
+		for i in range(STATIONS.size()):
+			var at: Vector2 = STATIONS[i]["spawn"]
+			if i != checkpoint_index and absf(player.global_position.x - at.x) <= 48.0 and absf(player.global_position.y - at.y) <= 24.0:
+				_set_checkpoint(i)
+				break
 	if Input.is_action_just_pressed("lab_panel"):
 		panel.visible = not panel.visible
 	telemetry.text = "SPEED %4.0f  |  PEAK %4.0f  |  %s  |  CHAIN x%d  |  WALL x%d  |  AIR JUMP %d/1  |  DASH %s  |  %s  |  SLIDE %.0f px" % [absf(player.velocity.x), player.peak_speed, ("SLIDE" if player.sliding else ("DUCK" if player.crouched else "GROUND")) if player.is_on_floor() else (player.wall_state if not player.wall_state.is_empty() else ("AIR BRAKE" if player.precision_active else "AIR")), player.chain, player.wall_chain, 1 if player.air_jump_available else 0, ("INVULN / TURN" if player.dash_turn_queued else "INVULN") if player.is_invulnerable() else ("COOLDOWN" if player.dash_cooldown_left > 0.0 else ("READY" if player.is_on_floor() or player.air_dash_available else "SPENT")), player.hop_feedback, player.slide_distance]
