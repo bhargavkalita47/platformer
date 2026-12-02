@@ -23,6 +23,11 @@ const AIR_STRAFE_LIMIT_RATIO: float = 1.10
 const AIR_DRAG: float = 60.0
 const BOOST_PER_HOP: float = 85.0
 const WALL_GRACE: float = 0.09
+const WALL_HOP_EARLY: float = 0.050
+const WALL_HOP_LATE: float = 0.067
+const WALL_HOP_BOOST: float = 35.0
+const WALL_HOP_CAP_RATIO: float = 1.25
+const WALL_VERTICAL_BONUS: float = 0.08
 const WALL_KICK_LOCK: float = 0.14
 const WALL_CLIMB_TIME: float = 0.30
 const WALL_CLIMB_ACCELERATION: float = 4200.0
@@ -50,6 +55,10 @@ var climb_wall_side: int = 0
 var wall_approach_speed: float = 0.0
 var wall_jumps: int = 0
 var wall_state: String = ""
+var wall_chain: int = 0
+var wall_contact_side: int = 0
+var wall_contact_age: float = 10.0
+var previous_kick_side: int = 0
 
 var air_jump_available: bool = true
 var coyote_left: float = 0.0
@@ -101,6 +110,10 @@ func reset_player() -> void:
 	climb_wall_side = 0
 	wall_approach_speed = 0.0
 	wall_jumps = 0
+	wall_chain = 0
+	wall_contact_side = 0
+	wall_contact_age = 10.0
+	previous_kick_side = 0
 	wall_state = ""
 	camera.position.x = 0.0
 	camera.reset_smoothing()
@@ -116,6 +129,7 @@ func _physics_process(delta: float) -> void:
 	landing_window = maxf(0.0, landing_window - delta)
 	landing_elapsed += delta
 	jump_press_age += delta
+	wall_contact_age += delta
 	var jump_pressed := Input.is_action_just_pressed("lab_jump")
 	if jump_pressed:
 		buffer_left = jump_buffer
@@ -134,8 +148,15 @@ func _physics_process(delta: float) -> void:
 		wall_grace_left = 0.0
 		wall_approach_speed = 0.0
 		wall_jumps = 0
+		wall_chain = 0
+		wall_contact_side = 0
+		wall_contact_age = 10.0
+		previous_kick_side = 0
 	elif wall_side != 0:
 		_remember_wall(wall_side, absf(velocity.x))
+		_note_wall_contact(wall_side)
+	else:
+		wall_contact_side = 0
 	var down_held := Input.is_action_pressed("lab_down")
 	var slide_takeoff := sliding
 	if grounded:
@@ -169,7 +190,7 @@ func _physics_process(delta: float) -> void:
 			if axis * wall_side > 0.0 and wall_climb_left > 0.0 and not Input.is_action_pressed("lab_down"):
 				wall_climb_left = maxf(0.0, wall_climb_left - delta)
 				velocity.x = wall_side * 90.0
-				var climb_speed := clampf(maxf(wall_climb_speed, wall_approach_speed * 0.50), wall_climb_speed, wall_climb_speed * 1.45)
+				var climb_speed := clampf(maxf(wall_climb_speed, wall_approach_speed * 0.50) + minf(float(wall_chain), 3.0) * 10.0, wall_climb_speed, wall_climb_speed * 1.45)
 				# Build upward speed smoothly without braking an already rising jump.
 				if velocity.y > -climb_speed:
 					velocity.y = move_toward(velocity.y, -climb_speed, WALL_CLIMB_ACCELERATION * delta)
@@ -211,7 +232,7 @@ func _physics_process(delta: float) -> void:
 		landing_elapsed = 10.0
 		air_time = 0.0
 		jumps += 1
-	elif not grounded and jump_pressed and air_jump_available and not _landing_imminent():
+	elif not grounded and jump_pressed and air_jump_available and not _landing_imminent() and not _wall_arrival_imminent():
 		# Do not consume a second jump for a near-landing buffered bunny-hop input.
 		_air_jump()
 	var incoming_x := velocity.x
@@ -225,7 +246,10 @@ func _physics_process(delta: float) -> void:
 		var hit_side := -int(signf(get_wall_normal().x))
 		if hit_side != 0:
 			_remember_wall(hit_side, absf(incoming_x))
+			_note_wall_contact(hit_side)
 	if not grounded and is_on_floor():
+		wall_chain = 0
+		previous_kick_side = 0
 		air_jump_available = true
 		if air_time >= 0.10:
 			landing_window = LAND_CHAIN_WINDOW
@@ -313,6 +337,25 @@ func _air_jump() -> void:
 	jumps += 1
 	hop_feedback = "DOUBLE JUMP"
 
+func _wall_arrival_imminent() -> bool:
+	# Preserve a fresh, slightly early wall-hop input instead of spending the air jump.
+	if wall_lock_left > 0.0 or absf(velocity.x) < 1.0 or jump_buffer <= 0.0:
+		return false
+	var horizon := minf(jump_buffer, WALL_HOP_EARLY)
+	var hit := KinematicCollision2D.new()
+	if not test_move(global_transform, velocity * horizon, hit):
+		return false
+	return absf(hit.get_normal().x) > 0.9
+
+func _note_wall_contact(side: int) -> void:
+	# The timer starts on first contact, not on every frame spent touching the wall.
+	if wall_contact_side != side:
+		wall_contact_side = side
+		wall_contact_age = 0.0
+	elif wall_contact_age > WALL_HOP_LATE and wall_chain > 0:
+		wall_chain = 0
+		hop_feedback = "WALL HOP MISSED"
+
 func _find_wall(axis: float) -> int:
 	# Probe both sides; a small distance makes contact forgiving even after velocity is zeroed.
 	if axis <= 0.0 and test_move(global_transform, Vector2(-3.0, 0.0)):
@@ -342,12 +385,30 @@ func _jump_launch_speed(horizontal_speed: float) -> float:
 	return jump_speed * (1.0 + jump_momentum_bonus * speed_ratio / BOOST_LIMIT_RATIO)
 
 func _wall_kick() -> void:
-	var away := -float(last_wall_side)
-	var launch_speed := clampf(maxf(max_speed * 0.90, maxf(wall_approach_speed, absf(velocity.x))), max_speed * 0.90, max_speed * BOOST_LIMIT_RATIO)
+	var kick_side := last_wall_side
+	var away := -float(kick_side)
+	var timing_offset := wall_contact_age - jump_press_age
+	var alternating := previous_kick_side == 0 or previous_kick_side != kick_side
+	var timed := alternating and wall_contact_age <= 0.25 and timing_offset >= -WALL_HOP_EARLY - 0.0001 and timing_offset <= WALL_HOP_LATE + 0.0001
+	var incoming := maxf(wall_approach_speed, absf(velocity.x))
+	var wall_cap := max_speed * WALL_HOP_CAP_RATIO
+	var launch_speed := clampf(incoming, max_speed * 0.90, wall_cap)
+	if timed and incoming >= max_speed * 0.70:
+		launch_speed = minf(launch_speed + WALL_HOP_BOOST, wall_cap)
+		wall_chain += 1
+		hop_feedback = "WALL HOP %+d ms" % roundi(timing_offset * 1000.0)
+	else:
+		wall_chain = 0
+		# A missed hop is still a valid kick, but loses chained excess speed.
+		launch_speed = minf(launch_speed, max_speed * AIR_STRAFE_LIMIT_RATIO)
+		hop_feedback = "WALL KICK"
+	previous_kick_side = kick_side
+	wall_contact_side = 0
+	wall_contact_age = 10.0
 	velocity.x = away * launch_speed
-	# Wall kicks have their own vertical strength, independent of ground jumps.
-	var momentum_ratio := clampf(launch_speed / (max_speed * BOOST_LIMIT_RATIO), 0.0, 1.0)
-	velocity.y = -wall_jump_speed * (1.0 + jump_momentum_bonus * momentum_ratio)
+	# Reduced momentum multiplier relative to the ground jump.
+	var momentum_ratio := clampf(launch_speed / wall_cap, 0.0, 1.0)
+	velocity.y = -wall_jump_speed * (1.0 + WALL_VERTICAL_BONUS * momentum_ratio)
 	facing = away
 	wall_lock_left = WALL_KICK_LOCK
 	wall_grace_left = 0.0
@@ -361,8 +422,7 @@ func _wall_kick() -> void:
 	chain = 0
 	jumps += 1
 	wall_jumps += 1
-	wall_state = "WALL KICK"
-	hop_feedback = "WALL KICK x%d" % wall_jumps
+	wall_state = "WALL HOP" if wall_chain > 0 else "WALL KICK"
 
 func _update_horizontal(axis: float, grounded: bool, delta: float) -> void:
 	if not grounded:
@@ -417,6 +477,6 @@ func _draw() -> void:
 	var top := 0.0 if crouched else -18.0
 	var height := CROUCH_HEIGHT if crouched else STAND_HEIGHT
 	draw_rect(Rect2(-10, top, 20, height), Color("#d5e3d9"))
-	draw_rect(Rect2(-10, top, 20, 5), Color("#f1c77c") if sliding or chain > 0 else Color("#6ebba8"))
+	draw_rect(Rect2(-10, top, 20, 5), Color("#f1c77c") if sliding or chain > 0 or wall_chain > 0 else Color("#6ebba8"))
 	draw_rect(Rect2(4 * facing - 3, top + 8.0, 6, 5), Color("#263841"))
 	draw_rect(Rect2(-10, 15, 20, 3), Color("#6ebba8"))
