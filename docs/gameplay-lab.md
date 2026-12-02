@@ -163,3 +163,7 @@ Add a screen-space parallax renderer behind the greybox. It reads the actual cam
 ## Iteration 38 — independent dashes with recovery
 
 Remove chain activation, chain extension and combo counter. Each dash ends into a 150 ms recovery measured from completion, wall collision or cancellation (minimum configurable 50 ms). Recovery allows normal movement, gravity and vulnerability; no dash can start during it. One fresh press in the last 80 ms of recovery may buffer a tap or hold until ready; presses during active travel or earlier recovery are ignored. Holding Shift cannot repeat. Standalone tap/hold classification, charged wind-up, directional intent, exit turning, 3 air charges and dash-jump exit window remain; the latter only permits a jump, not a dash, and a dash jump also incurs recovery. No level, background or camera changes. Provisional timing, gameplay verification required.
+
+## Iteration 39 — subtle parallax
+
+Reduce horizontal layer depths to 0/0.025/0.05/0.08/0.12/0.17/0.23/0.30; reduce vertical sensitivity from 0.12 to 0.08 and camera zoom coupling from 0.35 to 0.15. Compute repeating horizontal phase independently of camera zoom using the base tile width, then scale around the screen center to prevent absolute world position from magnifying camera zoom changes. Camera intensity remains 0.5. No movement, collision, dash or asset changes. Visual tuning is provisional; browser playtesting required.
