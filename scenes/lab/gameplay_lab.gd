@@ -115,12 +115,12 @@ func _build_ui() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var title := Label.new()
 	title.position = Vector2(18, 14)
-	title.text = "GAMEPLAY LAB / 15 — OPEN WALL SHAFT"
+	title.text = "GAMEPLAY LAB / 16 — AIR STRAFE"
 	title.add_theme_font_size_override("font_size", 20)
 	root.add_child(title)
 	var help := Label.new()
 	help.position = Vector2(18, 42)
-	help.text = "A/D move · Space/W/Up jump · S duck/slide/fast-fall · G shaft · T runway · R reset"
+	help.text = "A/D move & air strafe · Space/W/Up jump · S duck/slide/fast-fall · G shaft · T runway · R reset"
 	help.add_theme_font_size_override("font_size", 13)
 	help.add_theme_color_override("font_color", Color("#a6bac2"))
 	root.add_child(help)
@@ -158,6 +158,8 @@ func _build_ui() -> void:
 	_add_slider(list, "max_speed", "Run speed", 120, 850, 5)
 	_add_slider(list, "acceleration", "Acceleration", 400, 20000, 100)
 	_add_slider(list, "braking", "Ground braking", 400, 24000, 100)
+	_add_slider(list, "air_acceleration", "Air acceleration", 500, 15000, 100)
+	_add_slider(list, "air_turn_acceleration", "Air turn strength", 500, 20000, 100)
 	_add_slider(list, "slide_friction", "Slide friction", 300, 2200, 25)
 	_add_slider(list, "jump_speed", "Base jump strength", 250, 1400, 5)
 	_add_slider(list, "wall_jump_speed", "Wall jump strength", 400, 1400, 5)

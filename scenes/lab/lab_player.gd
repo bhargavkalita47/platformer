@@ -3,6 +3,8 @@ extends CharacterBody2D
 @export var max_speed: float = 600.0
 @export var acceleration: float = 5000.0
 @export var braking: float = 6000.0
+@export var air_acceleration: float = 5200.0
+@export var air_turn_acceleration: float = 9000.0
 @export var jump_speed: float = 600.0
 @export var wall_jump_speed: float = 950.0
 @export var jump_momentum_bonus: float = 0.20
@@ -16,6 +18,8 @@ extends CharacterBody2D
 const HOP_EARLY_WINDOW: float = 0.050
 const LAND_CHAIN_WINDOW: float = 0.067
 const BOOST_LIMIT_RATIO: float = 1.50
+const AIR_STRAFE_LIMIT_RATIO: float = 1.10
+const AIR_DRAG: float = 60.0
 const BOOST_PER_HOP: float = 85.0
 const WALL_GRACE: float = 0.09
 const WALL_KICK_LOCK: float = 0.14
@@ -392,24 +396,44 @@ func _wall_kick() -> void:
 	hop_feedback = "WALL KICK x%d" % wall_jumps
 
 func _update_horizontal(axis: float, grounded: bool, delta: float) -> void:
+	if not grounded:
+		_update_air_strafe(axis, delta)
+		return
 	if is_zero_approx(axis):
-		# Releasing input on the ground stops deliberately; in air it preserves momentum.
-		velocity.x = move_toward(velocity.x, 0.0, (braking if grounded else 180.0) * delta)
+		velocity.x = move_toward(velocity.x, 0.0, braking * delta)
 		return
 	var direction := signf(axis)
 	if velocity.x * direction < 0.0:
-		# Opposite input first brakes the old direction instead of teleporting velocity.
-		var turn_rate := acceleration * (1.55 if grounded else 0.95)
-		velocity.x = move_toward(velocity.x, direction * max_speed, turn_rate * delta)
+		velocity.x = move_toward(velocity.x, direction * max_speed, acceleration * 1.55 * delta)
 		chain = 0
 		return
 	if absf(velocity.x) < max_speed:
-		# Strong launch, slightly weaker air acceleration, no forced speed reset on jump.
-		var drive := acceleration if grounded else acceleration * 0.55
-		velocity.x = move_toward(velocity.x, direction * max_speed, drive * delta)
-	elif grounded and landing_window <= 0.0:
+		velocity.x = move_toward(velocity.x, direction * max_speed, acceleration * delta)
+	elif landing_window <= 0.0:
 		velocity.x = move_toward(velocity.x, direction * max_speed, 2200.0 * delta)
 	velocity.x = clampf(velocity.x, -max_speed * BOOST_LIMIT_RATIO, max_speed * BOOST_LIMIT_RATIO)
+
+func _update_air_strafe(axis: float, delta: float) -> void:
+	# Side-view adaptation: A/D controls air acceleration, not a teleport or extra jump.
+	if is_zero_approx(axis):
+		velocity.x = move_toward(velocity.x, 0.0, AIR_DRAG * delta)
+		return
+	var direction := signf(axis)
+	var target := max_speed * AIR_STRAFE_LIMIT_RATIO
+	var hard_cap := max_speed * BOOST_LIMIT_RATIO
+	if velocity.x * direction < 0.0:
+		# Brake the old direction quickly; then accelerate into the new direction.
+		# Split the physics tick at zero to avoid a direction-dependent speed spike.
+		var time_to_stop := absf(velocity.x) / air_turn_acceleration
+		if time_to_stop >= delta:
+			velocity.x = move_toward(velocity.x, 0.0, air_turn_acceleration * delta)
+		else:
+			velocity.x = direction * minf(target, air_acceleration * (delta - time_to_stop))
+		chain = 0
+	elif absf(velocity.x) < target:
+		velocity.x = move_toward(velocity.x, direction * target, air_acceleration * delta)
+	# Matching the current direction preserves speed above the strafe cap from hops/kicks.
+	velocity.x = clampf(velocity.x, -hard_cap, hard_cap)
 
 func _draw() -> void:
 	# Placeholder speed feedback; collision body stays unchanged.

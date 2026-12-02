@@ -63,3 +63,7 @@ The outward summit shelves of the shaft were solid overhangs, blocking vertical 
 ## Iteration 15 — open wall shaft
 
 Remove both protruding horizontal summit shelves entirely for now. Keep vertical walls, other test platforms, contextual corner vault assistance and all physics parameters unchanged.
+
+## Iteration 16 — air strafing
+
+A/D now drives a separate airborne steering model. Air acceleration 5200 px/s², opposite-direction braking 9000 px/s², neutral drag 60 px/s². Normal airborne acceleration caps at 110% of run speed (660 px/s with current defaults), while same-direction input retains preexisting higher bunny-hop or wall-kick speed up to the existing 900 px/s hard cap. Opposite input brakes before reversing; no instant velocity flip. Air strafing does not change vertical velocity, jump height at takeoff, or the air-jump charge. Existing wall-kick lock and contextual wall movement retain priority. Ground physics are unchanged. Air acceleration and turn strength are adjustable in the tuning panel. This is a side-view adaptation rather than mouse-driven 3D strafe acceleration.
