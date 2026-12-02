@@ -4,6 +4,7 @@ extends CharacterBody2D
 @export var acceleration: float = 5000.0
 @export var braking: float = 6000.0
 @export var jump_speed: float = 600.0
+@export var wall_jump_speed: float = 950.0
 @export var jump_momentum_bonus: float = 0.20
 @export var air_jump_multiplier: float = 0.85
 @export var slide_friction: float = 850.0
@@ -337,7 +338,9 @@ func _wall_kick() -> void:
 	var away := -float(last_wall_side)
 	var launch_speed := clampf(maxf(max_speed * 1.12, maxf(wall_approach_speed, absf(velocity.x))), max_speed, max_speed * BOOST_LIMIT_RATIO)
 	velocity.x = away * launch_speed
-	velocity.y = -_jump_launch_speed(launch_speed) * 0.96
+	# Wall kicks have their own vertical strength, independent of ground jumps.
+	var momentum_ratio := clampf(launch_speed / (max_speed * BOOST_LIMIT_RATIO), 0.0, 1.0)
+	velocity.y = -wall_jump_speed * (1.0 + jump_momentum_bonus * momentum_ratio)
 	facing = away
 	wall_lock_left = WALL_KICK_LOCK
 	wall_grace_left = 0.0

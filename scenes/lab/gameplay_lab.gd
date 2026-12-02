@@ -116,7 +116,7 @@ func _build_ui() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var title := Label.new()
 	title.position = Vector2(18, 14)
-	title.text = "GAMEPLAY LAB / 11 — CROUCH & SLIDE"
+	title.text = "GAMEPLAY LAB / 13 — STRONGER WALL JUMPS"
 	title.add_theme_font_size_override("font_size", 20)
 	root.add_child(title)
 	var help := Label.new()
@@ -136,6 +136,8 @@ func _build_ui() -> void:
 	panel.offset_left = -254
 	panel.offset_right = -12
 	panel.offset_top = 88
+	panel.anchor_bottom = 1.0
+	panel.offset_bottom = -12
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.08, 0.12, 0.15, 0.94)
 	style.content_margin_left = 12
@@ -143,9 +145,14 @@ func _build_ui() -> void:
 	style.content_margin_top = 8
 	style.content_margin_bottom = 8
 	panel.add_theme_stylebox_override("panel", style)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	panel.add_child(scroll)
 	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation", 3)
-	panel.add_child(list)
+	scroll.add_child(list)
 	var heading := Label.new()
 	heading.text = "LIVE PHYSICS TUNING"
 	list.add_child(heading)
@@ -154,6 +161,7 @@ func _build_ui() -> void:
 	_add_slider(list, "braking", "Ground braking", 400, 24000, 100)
 	_add_slider(list, "slide_friction", "Slide friction", 300, 2200, 25)
 	_add_slider(list, "jump_speed", "Base jump strength", 250, 1400, 5)
+	_add_slider(list, "wall_jump_speed", "Wall jump strength", 400, 1400, 5)
 	_add_slider(list, "jump_momentum_bonus", "Jump speed bonus", 0, 0.4, 0.01)
 	_add_slider(list, "gravity", "Gravity", 500, 3500, 25)
 	_add_slider(list, "fall_multiplier", "Fall gravity", 1, 2.5, 0.05)

@@ -51,3 +51,7 @@ S/Down on ground crouches if nearly stationary; at 100 px/s or faster it starts 
 ## Iteration 12 — player-tuned movement baseline
 
 Use the exact values selected in the playtest tuning panel as the new defaults: run speed 600, acceleration 5000, ground braking 6000, slide friction 850, base jump strength 600, jump momentum bonus 0.20, gravity 2100, fall multiplier 1.55, coyote time 0.10 s, jump buffer 0.12 s. The panel initializes from these exports, and Restore defaults returns to them. Existing mechanics, input scheme and other parameters are unchanged. Maximum chained speed now 900 px/s (existing 1.5 multiplier). Future tuning starts here.
+
+## Iteration 13 — stronger vertical wall kicks
+
+Keep all player-selected baseline settings unchanged. Wall jumps now use independent base vertical strength 950 (instead of 96% of the normal jump strength), with the same momentum scaling up to 20%. At default horizontal kick speeds 672–900 px/s, vertical launch strength is about 1092–1140 px/s. Ideal unobstructed apex gain is approximately 284–309 px versus 105–114 px previously. Horizontal kick speed, launch protection, automatic wall run, double jump and ground movement are unchanged. Added wall-jump tuning slider and scrollable tuning panel. Test alternate-wall traversal with G. Values are provisional pending playtest.
