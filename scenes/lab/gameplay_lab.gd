@@ -85,6 +85,8 @@ func _build_world() -> void:
 	_world_label("06 / ASCENT", Vector2(1840, 215))
 	_world_label("07 / MOMENTUM RUNWAY — TIME JUMP ON LANDING", Vector2(2660, 405))
 	_world_label("08 / MAXIMUM SPEED TEST", Vector2(5100, 405))
+	_world_label("DASH + JUMP + S / FAST FALL LOOP", Vector2(3250, 315))
+	_world_label("REVERSE AND REPEAT / DASH DANCE", Vector2(4500, 315))
 	_platform(Rect2(6250, 408, 160, 28))
 	_world_label("10 / LOW CLEARANCE — SLIDE OR DUCK", Vector2(6050, 375))
 	_build_gap_course()
@@ -350,7 +352,7 @@ func _build_ui() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var title := Label.new()
 	title.position = Vector2(18, 14)
-	title.text = "GAMEPLAY LAB / 29 — REBALANCED WALL COURSES"
+	title.text = "GAMEPLAY LAB / 30 — FLUID COMBAT MOVEMENT"
 	title.add_theme_font_size_override("font_size", 20)
 	root.add_child(title)
 	var help := Label.new()
@@ -417,6 +419,9 @@ func _build_ui() -> void:
 	_add_slider(list, "braking", "Ground braking", 400, 24000, 100)
 	_add_slider(list, "air_acceleration", "Air acceleration", 500, 15000, 100)
 	_add_slider(list, "air_turn_acceleration", "Air turn strength", 500, 20000, 100)
+	_add_slider(list, "air_braking", "Neutral air braking", 0, 4000, 50)
+	_add_slider(list, "dash_jump_height_ratio", "Dash jump height ratio", 0.4, 1.0, 0.01)
+	_add_slider(list, "fast_fall_speed", "Fast fall entry speed", 300, 1200, 20)
 	_add_slider(list, "precision_braking", "Landing brake", 1000, 24000, 100)
 	_add_slider(list, "ground_dash_speed", "Ground dash speed", 600, 1800, 10)
 	_add_slider(list, "air_dash_speed", "Air dash speed", 600, 1800, 10)
@@ -503,4 +508,4 @@ func _process(_delta: float) -> void:
 				break
 	if Input.is_action_just_pressed("lab_panel"):
 		panel.visible = not panel.visible
-	telemetry.text = "SPEED %4.0f  |  PEAK %4.0f  |  %s  |  CHAIN x%d  |  WALL x%d  |  AIR JUMP %d/1  |  DASH %s %d/3 x%d  |  %s  |  SLIDE %.0f px" % [absf(player.velocity.x), player.peak_speed, ("SLIDE" if player.sliding else ("DUCK" if player.crouched else "GROUND")) if player.is_on_floor() else (player.wall_state if not player.wall_state.is_empty() else ("AIR BRAKE" if player.precision_active else "AIR")), player.chain, player.wall_chain, 1 if player.air_jump_available else 0, (("CHARGE %d%%" % roundi(player.dash_charge_ratio * 100.0)) if player.dash_windup_left > 0.0 else (("INVULN / TURN" if player.dash_turn_queued else ("LONG" if player.dash_charged else "SHORT")) if player.is_invulnerable() else ("COOLDOWN" if player.dash_cooldown_left > 0.0 else ("READY" if player.is_on_floor() or player.air_dashes_left > 0 else "SPENT")))) + (" +" if player.dash_chain_queued else ""), player.air_dashes_left, player.dash_combo, player.hop_feedback, player.slide_distance]
+	telemetry.text = "SPEED %4.0f  |  PEAK %4.0f  |  %s  |  CHAIN x%d  |  WALL x%d  |  AIR JUMP %d/1  |  DASH %s %d/3 x%d  |  %s  |  SLIDE %.0f px" % [absf(player.velocity.x), player.peak_speed, ("SLIDE" if player.sliding else ("DUCK" if player.crouched else "GROUND")) if player.is_on_floor() else (player.wall_state if not player.wall_state.is_empty() else ("AIR BRAKE" if player.precision_active else ("DASH JUMP" if player.dash_jump_flight else "AIR"))), player.chain, player.wall_chain, 1 if player.air_jump_available else 0, (("CHARGE %d%%" % roundi(player.dash_charge_ratio * 100.0)) if player.dash_windup_left > 0.0 else (("INVULN / TURN" if player.dash_turn_queued else ("LONG" if player.dash_charged else "SHORT")) if player.is_invulnerable() else ("COOLDOWN" if player.dash_cooldown_left > 0.0 else ("READY" if player.is_on_floor() or player.air_dashes_left > 0 else "SPENT")))) + (" +" if player.dash_chain_queued else ""), player.air_dashes_left, player.dash_combo, player.hop_feedback, player.slide_distance]

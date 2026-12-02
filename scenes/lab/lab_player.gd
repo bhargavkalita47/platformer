@@ -3,8 +3,11 @@ extends CharacterBody2D
 @export var max_speed: float = 600.0
 @export var acceleration: float = 5000.0
 @export var braking: float = 6000.0
-@export var air_acceleration: float = 5200.0
-@export var air_turn_acceleration: float = 9000.0
+@export var air_acceleration: float = 7200.0
+@export var air_turn_acceleration: float = 12000.0
+@export var air_braking: float = 650.0
+@export var dash_jump_height_ratio: float = 0.78
+@export var fast_fall_speed: float = 760.0
 @export var precision_braking: float = 14000.0
 @export var ground_dash_speed: float = 1200.0
 @export var air_dash_speed: float = 1100.0
@@ -81,6 +84,7 @@ const MAX_AIR_DASHES: int = 3
 const DASH_CHAIN_EARLY: float = 0.100
 const DASH_CHAIN_LATE: float = 0.120
 var dash_chain_window: float = 0.0
+var dash_jump_flight: bool = false
 var dash_combo: int = 0
 var dash_pending: bool = false
 var dash_pending_age: float = 0.0
@@ -138,6 +142,7 @@ func reset_player() -> void:
 	precision_active = false
 	dash_left = 0.0
 	dash_chain_window = 0.0
+	dash_jump_flight = false
 	dash_combo = 0
 	dash_pending = false
 	dash_pending_age = 0.0
@@ -209,12 +214,24 @@ func _physics_process(delta: float) -> void:
 	dash_cooldown_left = maxf(0.0, dash_cooldown_left - delta)
 	if grounded:
 		air_dashes_left = MAX_AIR_DASHES
+		dash_jump_flight = false
 	var dash_pressed := Input.is_action_just_pressed("lab_dash")
 	dash_chain_window = maxf(0.0, dash_chain_window - delta)
 	if dash_chain_window <= 0.0 and dash_left <= 0.0 and dash_windup_left <= 0.0 and not dash_chain_queued:
 		dash_combo = 0
 	if dash_chain_queued and (not Input.is_action_pressed("lab_dash") or Input.is_action_just_released("lab_dash")):
 		queued_dash_released = true
+	# Ground dash + jump, in either input order within the short pending/exit window.
+	# A stationary charged wind-up is still cancellable, not a free boosted jump.
+	var dash_jump_ready := dash_windup_left <= 0.0 and (dash_left > 0.0 or dash_pending or dash_chain_window > 0.0 or (dash_pressed and dash_cooldown_left <= 0.0))
+	if grounded and jump_pressed and dash_jump_ready and (not crouched or _can_stand()):
+		var launch_dir := dash_direction
+		if dash_pending:
+			launch_dir = dash_pending_direction
+		elif dash_pressed and dash_left <= 0.0 and dash_chain_window <= 0.0:
+			launch_dir = signf(axis) if not is_zero_approx(axis) else facing
+		_start_dash_jump(launch_dir, axis, delta)
+		return
 	if jump_pressed:
 		dash_chain_queued = false
 		dash_pending = false
@@ -324,10 +341,13 @@ func _physics_process(delta: float) -> void:
 		air_time += delta
 		var gravity_scale := fall_multiplier if velocity.y > 0.0 else 1.0
 		var fall_cap := 1350.0
-		if velocity.y >= 0.0 and Input.is_action_pressed("lab_down"):
-			gravity_scale *= 2.0
+		if down_held and (velocity.y >= 0.0 or dash_jump_flight):
+			# A dash jump permits an immediate fast fall, even on the rising arc.
+			# Ordinary jumps retain their full rising arc.
+			gravity_scale = fall_multiplier * 2.0
 			fall_cap = 1800.0
-			velocity.y = maxf(velocity.y, 500.0)
+			velocity.y = maxf(velocity.y, fast_fall_speed)
+			wall_state = "DASH FAST FALL" if dash_jump_flight else "FAST FALL"
 		velocity.y = minf(velocity.y + gravity * gravity_scale * delta, fall_cap)
 		if wall_side != 0 and (is_zero_approx(axis) or axis * wall_side > 0.0):
 			# Normal movement into the wall automatically converts into a brief wall run.
@@ -397,6 +417,7 @@ func _physics_process(delta: float) -> void:
 			_remember_wall(hit_side, absf(incoming_x))
 			_note_wall_contact(hit_side)
 	if not grounded and is_on_floor():
+		dash_jump_flight = false
 		air_dashes_left = MAX_AIR_DASHES
 		wall_chain = 0
 		previous_kick_side = 0
@@ -411,7 +432,48 @@ func _physics_process(delta: float) -> void:
 		chain = 0
 	_update_camera_and_feedback(delta)
 
+func _start_dash_jump(direction: float, axis: float, delta: float) -> void:
+	# Convert a ground dash into a low momentum jump instead of clamping to run speed.
+	_finish_dash(false)
+	dash_pending = false
+	dash_chain_queued = false
+	dash_chain_window = 0.0
+	dash_jump_flight = true
+	_set_crouched(false)
+	sliding = false
+	down_ground_latched = false
+	wall_kick_flight = false
+	wall_ignore_toward = false
+	previous_kick_side = 0
+	wall_lock_left = 0.0
+	wall_grace_left = 0.0
+	wall_climb_left = WALL_CLIMB_TIME
+	climb_wall_side = 0
+	air_jump_available = true
+	air_dashes_left = MAX_AIR_DASHES
+	var travel := signf(direction) if not is_zero_approx(direction) else facing
+	# Honor an intentional opposite direction without requiring a full stop.
+	if not is_zero_approx(axis):
+		travel = signf(axis)
+	var speed := minf(maxf(absf(velocity.x), ground_dash_speed), max_speed * BOOST_LIMIT_RATIO)
+	velocity.x = travel * speed
+	velocity.y = -_jump_launch_speed(speed) * dash_jump_height_ratio
+	facing = travel
+	buffer_left = 0.0
+	coyote_left = 0.0
+	landing_window = 0.0
+	landing_elapsed = 10.0
+	air_time = 0.0
+	chain = 0
+	wall_chain = 0
+	jumps += 1
+	hop_feedback = "DASH JUMP"
+	wall_state = "DASH JUMP"
+	move_and_slide()
+	_update_camera_and_feedback(delta)
+
 func _start_dash(axis: float, grounded: bool, charged: bool, chained: bool) -> void:
+	dash_jump_flight = false
 	dash_direction = signf(axis) if not is_zero_approx(axis) else facing
 	dash_in_air = not grounded
 	dash_launch_speed = maxf(absf(velocity.x), air_dash_speed if dash_in_air else ground_dash_speed)
@@ -622,9 +684,11 @@ func _landing_imminent() -> bool:
 		return false
 	# Preserve the existing landing buffer when a floor is within the next buffer window.
 	var gravity_scale := fall_multiplier
+	var predicted_y := velocity.y
 	if Input.is_action_pressed("lab_down"):
 		gravity_scale *= 2.0
-	var distance := velocity.y * jump_buffer + 0.5 * gravity * gravity_scale * jump_buffer * jump_buffer
+		predicted_y = maxf(predicted_y, fast_fall_speed)
+	var distance := predicted_y * jump_buffer + 0.5 * gravity * gravity_scale * jump_buffer * jump_buffer
 	var collision := KinematicCollision2D.new()
 	var motion := Vector2(velocity.x * jump_buffer, distance)
 	if test_move(global_transform, motion, collision):
@@ -632,6 +696,7 @@ func _landing_imminent() -> bool:
 	return false
 
 func _air_jump() -> void:
+	dash_jump_flight = false
 	air_jump_available = false
 	velocity.y = -_jump_launch_speed(absf(velocity.x)) * air_jump_multiplier
 	coyote_left = 0.0
@@ -643,7 +708,13 @@ func _air_jump() -> void:
 
 func _wall_arrival_imminent() -> bool:
 	# Preserve a fresh, slightly early wall-hop input instead of spending the air jump.
-	if wall_lock_left > 0.0 or absf(velocity.x) < 1.0 or jump_buffer <= 0.0:
+	if jump_buffer <= 0.0:
+		return false
+	# Preserve a press on the opposite wall even if the old kick lock has
+	# not quite expired yet (especially in the narrow tutorial shaft).
+	if previous_kick_side != 0 and _probe_wall(-previous_kick_side):
+		return true
+	if absf(velocity.x) < 1.0:
 		return false
 	var horizon := minf(jump_buffer, WALL_HOP_EARLY)
 	var hit := KinematicCollision2D.new()
@@ -695,6 +766,7 @@ func _jump_launch_speed(horizontal_speed: float) -> float:
 	return jump_speed * (1.0 + jump_momentum_bonus * speed_ratio / BOOST_LIMIT_RATIO)
 
 func _wall_kick(axis: float) -> void:
+	dash_jump_flight = false
 	var kick_side := last_wall_side
 	var away := -float(kick_side)
 	var timing_offset := wall_contact_age - jump_press_age
@@ -765,9 +837,9 @@ func _update_horizontal(axis: float, grounded: bool, delta: float) -> void:
 func _update_air_strafe(axis: float, delta: float) -> void:
 	# Side-view adaptation: A/D controls air acceleration, not a teleport or extra jump.
 	if is_zero_approx(axis):
-		var stop_rate := maxf(AIR_DRAG, wall_neutral_braking) if wall_kick_flight else AIR_DRAG
+		var stop_rate := maxf(air_braking, wall_neutral_braking) if wall_kick_flight else (AIR_DRAG if dash_jump_flight else air_braking)
 		if velocity.y >= 0.0 and wall_side == 0 and not Input.is_action_pressed("lab_down") and _precision_surface_ahead():
-			stop_rate = maxf(AIR_DRAG, precision_braking)
+			stop_rate = maxf(stop_rate, precision_braking)
 			precision_active = true
 		velocity.x = move_toward(velocity.x, 0.0, stop_rate * delta)
 		return
