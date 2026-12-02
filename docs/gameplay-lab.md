@@ -35,3 +35,7 @@ Jump speed 880 (between 760 and 1000), unchanged gravity. Restore Space/W/Up as 
 ## Iteration 08 — fixed-input momentum-scaled jumps
 
 Base launch strength 800, with a linear bonus of up to 20% at the existing maximum chained horizontal speed (810 by default). A normal full-speed run launches at about 907, capped momentum at 960, and a stationary jump at 800. The speed sample is taken at takeoff, including a successful bunny-hop boost; wall kicks use their launch horizontal speed with the existing 0.96 multiplier. Removed hold-dependent launch strength and release-dependent jump cutting. A short press and a held press at the same takeoff speed now produce the same arc (absent wall interaction or fast-fall). Fresh presses and one-use jump buffer, manual timing, gravity, and contextual wall traversal are preserved. Added a live tuning slider for the bonus.
+
+## Iteration 09 — lower jump arcs
+
+Reduce base jump strength from 800 to 600 and maximum momentum bonus from 20% to 15%. At default gravity 2100, ideal continuous-physics apex heights are about 86 px stationary, 104 px at full run speed and 113 px at max chained speed. Fixed-input jumps remain in effect; no hold/release modulation. Wall kick uses the same momentum-scaled launch function and existing 0.96 factor. Contextual climb, horizontal physics and timing-based bunny hops are unchanged. Values remain provisional for playtesting.

@@ -114,7 +114,7 @@ func _build_ui() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var title := Label.new()
 	title.position = Vector2(18, 14)
-	title.text = "GAMEPLAY LAB / 08 — MOMENTUM JUMPS"
+	title.text = "GAMEPLAY LAB / 09 — LOWER MOMENTUM JUMPS"
 	title.add_theme_font_size_override("font_size", 20)
 	root.add_child(title)
 	var help := Label.new()
