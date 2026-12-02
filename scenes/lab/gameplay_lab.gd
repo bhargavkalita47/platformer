@@ -13,7 +13,7 @@ func _enter_tree() -> void:
 	_bind_action("lab_left", [KEY_A, KEY_LEFT])
 	_bind_action("lab_right", [KEY_D, KEY_RIGHT])
 	_bind_action("lab_jump", [KEY_SPACE, KEY_W, KEY_UP])
-	_bind_action("lab_dash", [KEY_E])
+	_bind_action("lab_dash", [KEY_SHIFT])
 	_bind_action("lab_shaft", [KEY_G])
 	_bind_action("lab_down", [KEY_S, KEY_DOWN])
 	_bind_action("lab_reset", [KEY_R])
@@ -121,7 +121,7 @@ func _build_ui() -> void:
 	root.add_child(title)
 	var help := Label.new()
 	help.position = Vector2(18, 42)
-	help.text = "A/D move & air strafe · Space/W/Up jump · S duck/slide/fast-fall · E tap/hold dash · G shaft · T runway · R reset"
+	help.text = "A/D move & air strafe · Space/W/Up jump · S duck/slide/fast-fall · Shift tap/hold dash · G shaft · T runway · R reset"
 	help.add_theme_font_size_override("font_size", 13)
 	help.add_theme_color_override("font_color", Color("#a6bac2"))
 	root.add_child(help)
