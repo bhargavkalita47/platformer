@@ -2,6 +2,8 @@ extends CharacterBody2D
 
 signal respawned
 const CombatSystem = preload("res://scenes/combat/fighter_combat.gd")
+const CharacterVisual = preload("res://scenes/characters/character_visual.gd")
+var character_visual
 var combat
 var dodge_after_stun: bool = false
 var mouse_light_queued: bool = false
@@ -177,8 +179,12 @@ func _ready() -> void:
 		if web_mouse != null:
 			web_light_seen = int(web_mouse.light)
 			web_heavy_seen = int(web_mouse.heavy)
+	character_visual = CharacterVisual.new()
+	add_child(character_visual)
+	character_visual.setup(self)
 
 func reset_player() -> void:
+	var old_position := global_position
 	global_position = spawn_position
 	velocity = Vector2.ZERO
 	_set_crouched(false)
@@ -247,6 +253,8 @@ func reset_player() -> void:
 	mouse_heavy_queued = false
 	mouse_left_previous = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	mouse_right_previous = Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	if character_visual != null:
+		character_visual.on_respawn(old_position)
 	respawned.emit()
 
 func _physics_process(delta: float) -> void:
@@ -1201,7 +1209,7 @@ func _on_narrow_surface() -> bool:
 	return left.is_empty() or right.is_empty()
 
 func _draw() -> void:
-	# Placeholder speed feedback; collision body stays unchanged.
+	# Sprite art is independent of collision and combat. Keep procedural speed lines.
 	var strength := clampf(absf(velocity.x) / max_speed, 0.0, BOOST_LIMIT_RATIO)
 	if strength > 0.55:
 		var travel := signf(velocity.x)
@@ -1210,7 +1218,7 @@ func _draw() -> void:
 			draw_line(start, start - Vector2(travel * (8.0 + strength * 12.0), 0.0), Color(0.43, 0.73, 0.66, (strength - 0.45) * 0.45 / i), 2.0)
 	if wall_state == "CLIMB" or wall_state == "WALL HUG" or wall_state == "WALL FATIGUE":
 		draw_line(Vector2(wall_side * 13, -18), Vector2(wall_side * 13, 18), Color("#f1c77c"), 3.0)
-	if dash_left > 0.0:
+	if dash_left > 0.0 and (character_visual == null or not character_visual.ready_to_draw):
 		for i in range(1, 5):
 			draw_rect(Rect2(-10.0 - dash_direction * float(i) * 16.0, -18.0, 20.0, 36.0), Color(0.43, 0.73, 0.66, 0.25 / float(i)))
 	if wall_side != 0 and wall_side == previous_kick_side:
@@ -1221,6 +1229,8 @@ func _draw() -> void:
 	if dash_windup_left > 0.0:
 		draw_rect(Rect2(-14.0, -27.0, 28.0, 3.0), Color("#354650"))
 		draw_rect(Rect2(-14.0, -27.0, 28.0 * dash_charge_ratio, 3.0), Color("#f1c77c"))
+	if character_visual != null and character_visual.ready_to_draw:
+		return
 	draw_rect(Rect2(-10, top, 20, height), Color("#f1c77c") if dash_windup_left > 0.0 else (Color("#87d9ff") if is_invulnerable() else Color("#d5e3d9")))
 	draw_rect(Rect2(-10, top, 20, 5), Color("#f1c77c") if sliding or chain > 0 or wall_chain > 0 else Color("#6ebba8"))
 	draw_rect(Rect2(4 * facing - 3, top + 8.0, 6, 5), Color("#263841"))
