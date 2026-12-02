@@ -10,10 +10,11 @@ extends CharacterBody2D
 @export var air_dash_speed: float = 1100.0
 @export var ground_dash_duration: float = 0.14
 @export var air_dash_duration: float = 0.12
-@export var ground_dash_hold_bonus: float = 0.10
-@export var air_dash_hold_bonus: float = 0.10
+@export var ground_dash_hold_bonus: float = 0.20
+@export var air_dash_hold_bonus: float = 0.20
 @export var dash_cooldown: float = 0.0
-@export var dash_windup: float = 0.10
+@export var dash_windup: float = 0.18
+@export var dash_hold_threshold: float = 0.067
 @export var jump_speed: float = 600.0
 @export var wall_jump_speed: float = 760.0
 @export var wall_climb_speed: float = 320.0
@@ -73,6 +74,15 @@ var wall_contact_age: float = 10.0
 var previous_kick_side: int = 0
 
 const MAX_AIR_DASHES: int = 3
+const DASH_CHAIN_EARLY: float = 0.080
+const DASH_CHAIN_LATE: float = 0.100
+var dash_chain_window: float = 0.0
+var dash_combo: int = 0
+var dash_pending: bool = false
+var dash_pending_age: float = 0.0
+var dash_pending_direction: float = 1.0
+var dash_charged: bool = false
+var dash_can_extend: bool = false
 var dash_windup_left: float = 0.0
 var dash_chain_queued: bool = false
 var queued_dash_axis: float = 0.0
@@ -122,6 +132,13 @@ func reset_player() -> void:
 	air_jump_available = true
 	precision_active = false
 	dash_left = 0.0
+	dash_chain_window = 0.0
+	dash_combo = 0
+	dash_pending = false
+	dash_pending_age = 0.0
+	dash_pending_direction = 1.0
+	dash_charged = false
+	dash_can_extend = false
 	dash_windup_left = 0.0
 	dash_chain_queued = false
 	queued_dash_axis = 0.0
@@ -185,41 +202,65 @@ func _physics_process(delta: float) -> void:
 	if grounded:
 		air_dashes_left = MAX_AIR_DASHES
 	var dash_pressed := Input.is_action_just_pressed("lab_dash")
+	dash_chain_window = maxf(0.0, dash_chain_window - delta)
+	if dash_chain_window <= 0.0 and dash_left <= 0.0 and dash_windup_left <= 0.0 and not dash_chain_queued:
+		dash_combo = 0
 	if dash_chain_queued and (not Input.is_action_pressed("lab_dash") or Input.is_action_just_released("lab_dash")):
 		queued_dash_released = true
-	# A fresh Shift press buffers exactly one next dash, not an automatic repeat.
 	if jump_pressed:
 		dash_chain_queued = false
+		dash_pending = false
+		dash_chain_window = 0.0
 	if dash_windup_left > 0.0 or dash_left > 0.0:
 		_capture_dash_turn(axis)
 		if jump_pressed:
-			_finish_dash()
+			_finish_dash(false)
 		else:
-			if dash_pressed and (grounded or air_dashes_left > 0):
+			# A fresh press close to the end of active travel queues one follow-up.
+			if dash_pressed and dash_windup_left <= 0.0 and dash_left <= DASH_CHAIN_EARLY + 0.0001 and (grounded or air_dashes_left > 0):
 				dash_chain_queued = true
 				queued_dash_axis = axis
 				queued_dash_released = false
-				dash_released = true
 			if dash_windup_left > 0.0:
 				_update_dash_windup(delta)
 			else:
 				_update_dash(delta)
 			return
-	if not jump_pressed and (dash_pressed or dash_chain_queued):
-		if grounded or air_dashes_left > 0:
-			if dash_cooldown_left <= 0.0 and (not crouched or _can_stand()):
-				var next_axis := axis if dash_pressed else queued_dash_axis
-				var released := queued_dash_released if dash_chain_queued and not dash_pressed else false
-				dash_chain_queued = false
-				_start_dash(next_axis, grounded)
-				dash_released = released
+	var dash_allowed := (grounded or air_dashes_left > 0) and (not crouched or _can_stand())
+	if not jump_pressed and dash_allowed and dash_cooldown_left <= 0.0:
+		if dash_chain_queued or (dash_pressed and dash_chain_window > 0.0):
+			var next_axis := axis if dash_pressed else queued_dash_axis
+			var released := queued_dash_released if dash_chain_queued and not dash_pressed else false
+			dash_chain_queued = false
+			dash_pending = false
+			_start_dash(next_axis, grounded, false, true)
+			dash_released = released
+			_update_dash(delta)
+			return
+		if dash_pressed:
+			# A tap is recognized on release, without a stationary anticipation phase.
+			# Until the hold threshold, ordinary movement is completely uninterrupted.
+			dash_pending = true
+			dash_pending_age = 0.0
+			dash_pending_direction = signf(axis) if not is_zero_approx(axis) else facing
+		if dash_pending:
+			dash_pending_age += delta
+			if not Input.is_action_pressed("lab_dash") or Input.is_action_just_released("lab_dash"):
+				dash_pending = false
+				_start_dash(dash_pending_direction, grounded, false, false)
+				_update_dash(delta)
+				return
+			elif dash_pending_age >= dash_hold_threshold:
+				dash_pending = false
+				_start_dash(dash_pending_direction, grounded, true, false)
 				if dash_windup_left > 0.0:
 					_update_dash_windup(delta)
 				else:
 					_update_dash(delta)
 				return
-		else:
-			dash_chain_queued = false
+	elif not dash_allowed or jump_pressed:
+		dash_pending = false
+		dash_chain_queued = false
 	if not is_zero_approx(axis):
 		facing = signf(axis)
 	wall_lock_left = maxf(0.0, wall_lock_left - delta)
@@ -345,15 +386,19 @@ func _physics_process(delta: float) -> void:
 		chain = 0
 	_update_camera_and_feedback(delta)
 
-func _start_dash(axis: float, grounded: bool) -> void:
+func _start_dash(axis: float, grounded: bool, charged: bool, chained: bool) -> void:
 	dash_direction = signf(axis) if not is_zero_approx(axis) else facing
 	dash_in_air = not grounded
 	dash_launch_speed = maxf(absf(velocity.x), air_dash_speed if dash_in_air else ground_dash_speed)
 	dash_min_time = air_dash_duration if dash_in_air else ground_dash_duration
 	dash_max_time = dash_min_time + (air_dash_hold_bonus if dash_in_air else ground_dash_hold_bonus)
 	dash_elapsed = 0.0
-	dash_windup_left = dash_windup
-	dash_left = 0.0 if dash_windup_left > 0.0 else dash_max_time
+	dash_charged = charged
+	dash_can_extend = chained
+	dash_combo = dash_combo + 1 if chained else 1
+	dash_chain_window = 0.0
+	dash_windup_left = dash_windup if charged and not chained else 0.0
+	dash_left = 0.0 if dash_windup_left > 0.0 else (dash_max_time if dash_charged else dash_min_time)
 	dash_released = false
 	dash_turn_queued = false
 	dash_cooldown_left = dash_cooldown
@@ -377,19 +422,17 @@ func _start_dash(axis: float, grounded: bool) -> void:
 	landing_window = 0.0
 	landing_elapsed = 10.0
 	velocity = Vector2.ZERO
-	hop_feedback = "DASH WIND-UP" if dash_windup_left > 0.0 else ("AIR DASH" if dash_in_air else "GROUND DASH")
+	hop_feedback = "DASH WIND-UP" if dash_windup_left > 0.0 else ("DASH CHAIN x%d" % dash_combo if chained else "TAP DASH")
 
 func _update_dash_windup(delta: float) -> void:
 	# Freeze both axes for the full anticipation phase. No gravity or collision movement.
-	if not Input.is_action_pressed("lab_dash") or Input.is_action_just_released("lab_dash"):
-		dash_released = true
 	velocity = Vector2.ZERO
 	wall_state = "DASH WIND-UP"
 	dash_windup_left = maxf(0.0, dash_windup_left - delta)
 	if dash_windup_left <= 0.00001:
 		dash_windup_left = 0.0
-		dash_left = dash_min_time if dash_released else dash_max_time
-		hop_feedback = "AIR DASH" if dash_in_air else "GROUND DASH"
+		dash_left = dash_max_time
+		hop_feedback = "CHARGED DASH"
 	_update_camera_and_feedback(delta)
 
 func _capture_dash_turn(axis: float) -> void:
@@ -408,26 +451,15 @@ func is_invulnerable() -> bool:
 	return dash_left > 0.0
 
 func _update_dash(delta: float) -> void:
-	# A tap always completes the normal dash. A continuous hold extends it,
-	# but releasing once commits to ending and cannot be re-extended.
-	if not Input.is_action_pressed("lab_dash") or Input.is_action_just_released("lab_dash"):
+	# Chained dashes launch immediately as short dashes. Hold to commit
+	# to the long version without interrupting travel or adding a wind-up.
+	if not Input.is_action_pressed("lab_dash") or Input.is_action_just_released("lab_dash") or dash_chain_queued:
 		dash_released = true
-	var duration := dash_min_time if dash_released and dash_elapsed < dash_min_time else (dash_elapsed if dash_released else dash_max_time)
+	if dash_can_extend and not dash_released and dash_elapsed + delta >= dash_hold_threshold:
+		dash_charged = true
+		hop_feedback = "CHARGED CHAIN x%d" % dash_combo
+	var duration := dash_max_time if dash_charged else dash_min_time
 	dash_left = maxf(0.0, duration - dash_elapsed)
-	if dash_left <= 0.00001:
-		_finish_dash()
-		if dash_chain_queued:
-			_update_camera_and_feedback(delta)
-			return
-		# Continue normal movement this frame instead of freezing on release.
-		var grounded := is_on_floor()
-		var axis := Input.get_axis("lab_left", "lab_right")
-		_update_horizontal(axis, grounded, delta)
-		if not grounded:
-			velocity.y += gravity * (fall_multiplier if velocity.y > 0.0 else 1.0) * delta
-		move_and_slide()
-		_update_camera_and_feedback(delta)
-		return
 	var was_grounded := is_on_floor()
 	velocity.x = dash_direction * dash_launch_speed
 	# Air dash suspends vertical motion; a ground dash follows actual floor physics.
@@ -448,19 +480,24 @@ func _update_dash(delta: float) -> void:
 	else:
 		air_time += delta
 	if is_on_wall():
-		_finish_dash()
+		dash_chain_queued = false
+		_finish_dash(false)
 		# Solid obstacles stop the dash; no phasing or positional correction.
 		var hit_side := -int(signf(get_wall_normal().x))
 		if hit_side != 0 and not is_on_floor():
 			_remember_wall(hit_side, dash_launch_speed)
 			_note_wall_contact(hit_side)
-	elif dash_left <= 0.0:
-		_finish_dash()
+	elif dash_left <= 0.00001:
+		_finish_dash(true)
 	_update_camera_and_feedback(delta)
 
-func _finish_dash() -> void:
+func _finish_dash(completed: bool) -> void:
 	dash_left = 0.0
 	dash_windup_left = 0.0
+	dash_chain_window = DASH_CHAIN_LATE if completed else 0.0
+	if not completed:
+		dash_combo = 0
+		dash_chain_queued = false
 	if dash_turn_queued:
 		facing = -dash_direction
 		hop_feedback = "DASH TURN"
