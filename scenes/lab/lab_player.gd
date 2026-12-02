@@ -6,6 +6,11 @@ extends CharacterBody2D
 @export var air_acceleration: float = 5200.0
 @export var air_turn_acceleration: float = 9000.0
 @export var precision_braking: float = 14000.0
+@export var ground_dash_speed: float = 1200.0
+@export var air_dash_speed: float = 1100.0
+@export var ground_dash_duration: float = 0.14
+@export var air_dash_duration: float = 0.12
+@export var dash_cooldown: float = 0.35
 @export var jump_speed: float = 600.0
 @export var wall_jump_speed: float = 760.0
 @export var wall_climb_speed: float = 320.0
@@ -64,6 +69,12 @@ var wall_contact_side: int = 0
 var wall_contact_age: float = 10.0
 var previous_kick_side: int = 0
 
+var dash_left: float = 0.0
+var dash_cooldown_left: float = 0.0
+var dash_direction: float = 1.0
+var dash_launch_speed: float = 0.0
+var dash_in_air: bool = false
+var air_dash_available: bool = true
 var precision_active: bool = false
 var air_jump_available: bool = true
 var coyote_left: float = 0.0
@@ -97,6 +108,12 @@ func reset_player() -> void:
 	slide_start_speed = 0.0
 	air_jump_available = true
 	precision_active = false
+	dash_left = 0.0
+	dash_cooldown_left = 0.0
+	dash_direction = 1.0
+	dash_launch_speed = 0.0
+	dash_in_air = false
+	air_dash_available = true
 	coyote_left = 0.0
 	buffer_left = 0.0
 	landing_window = 0.0
@@ -142,6 +159,20 @@ func _physics_process(delta: float) -> void:
 		buffer_left = jump_buffer
 		jump_press_age = 0.0
 	var axis := Input.get_axis("lab_left", "lab_right")
+	dash_cooldown_left = maxf(0.0, dash_cooldown_left - delta)
+	if grounded:
+		air_dash_available = true
+	# A fresh jump can cancel an active dash; otherwise dash owns movement.
+	if dash_left > 0.0 and jump_pressed:
+		_finish_dash()
+	if dash_left > 0.0:
+		_update_dash(delta)
+		return
+	if Input.is_action_just_pressed("lab_dash") and not jump_pressed and dash_cooldown_left <= 0.0 and (grounded or air_dash_available):
+		if not crouched or _can_stand():
+			_start_dash(axis, grounded)
+			_update_dash(delta)
+			return
 	if not is_zero_approx(axis):
 		facing = signf(axis)
 	wall_lock_left = maxf(0.0, wall_lock_left - delta)
@@ -255,6 +286,7 @@ func _physics_process(delta: float) -> void:
 			_remember_wall(hit_side, absf(incoming_x))
 			_note_wall_contact(hit_side)
 	if not grounded and is_on_floor():
+		air_dash_available = true
 		wall_chain = 0
 		previous_kick_side = 0
 		air_jump_available = true
@@ -264,6 +296,73 @@ func _physics_process(delta: float) -> void:
 		air_time = 0.0
 	if is_on_wall() and not is_on_floor():
 		chain = 0
+	_update_camera_and_feedback(delta)
+
+func _start_dash(axis: float, grounded: bool) -> void:
+	dash_direction = signf(axis) if not is_zero_approx(axis) else facing
+	dash_in_air = not grounded
+	dash_launch_speed = maxf(absf(velocity.x), air_dash_speed if dash_in_air else ground_dash_speed)
+	dash_left = air_dash_duration if dash_in_air else ground_dash_duration
+	dash_cooldown_left = dash_cooldown
+	if dash_in_air:
+		air_dash_available = false
+	_set_crouched(false)
+	sliding = false
+	down_ground_latched = false
+	facing = dash_direction
+	wall_side = 0
+	last_wall_side = 0
+	wall_grace_left = 0.0
+	wall_lock_left = 0.0
+	wall_approach_speed = 0.0
+	wall_contact_side = 0
+	wall_contact_age = 10.0
+	previous_kick_side = 0
+	chain = 0
+	wall_chain = 0
+	buffer_left = 0.0
+	landing_window = 0.0
+	landing_elapsed = 10.0
+	velocity.y = 0.0
+	hop_feedback = "AIR DASH" if dash_in_air else "GROUND DASH"
+
+func _update_dash(delta: float) -> void:
+	var was_grounded := is_on_floor()
+	velocity.x = dash_direction * dash_launch_speed
+	# Air dash suspends vertical motion; a ground dash follows actual floor physics.
+	if dash_in_air:
+		velocity.y = 0.0
+	else:
+		velocity.y += gravity * delta
+	wall_state = "AIR DASH" if dash_in_air else "GROUND DASH"
+	peak_speed = maxf(peak_speed, absf(velocity.x))
+	move_and_slide()
+	dash_left = maxf(0.0, dash_left - delta)
+	if is_on_floor():
+		air_dash_available = true
+		air_jump_available = true
+		if not was_grounded:
+			air_time = 0.0
+	else:
+		air_time += delta
+	if is_on_wall():
+		_finish_dash()
+		# Solid obstacles stop the dash; no phasing or positional correction.
+		var hit_side := -int(signf(get_wall_normal().x))
+		if hit_side != 0 and not is_on_floor():
+			_remember_wall(hit_side, dash_launch_speed)
+			_note_wall_contact(hit_side)
+	elif dash_left <= 0.0:
+		_finish_dash()
+	_update_camera_and_feedback(delta)
+
+func _finish_dash() -> void:
+	dash_left = 0.0
+	# Temporary dash speed never permanently raises the normal momentum cap.
+	velocity.x = clampf(velocity.x, -max_speed * BOOST_LIMIT_RATIO, max_speed * BOOST_LIMIT_RATIO)
+	wall_state = ""
+
+func _update_camera_and_feedback(delta: float) -> void:
 	peak_speed = maxf(peak_speed, absf(velocity.x))
 	var look_ahead := clampf(velocity.x * 0.20, -120.0, 120.0)
 	camera.position.x = lerpf(camera.position.x, look_ahead, 1.0 - exp(-9.0 * delta))
@@ -518,6 +617,9 @@ func _draw() -> void:
 			draw_line(start, start - Vector2(travel * (8.0 + strength * 12.0), 0.0), Color(0.43, 0.73, 0.66, (strength - 0.45) * 0.45 / i), 2.0)
 	if wall_state == "CLIMB" or wall_state == "WALL SLIDE":
 		draw_line(Vector2(wall_side * 13, -18), Vector2(wall_side * 13, 18), Color("#f1c77c"), 3.0)
+	if dash_left > 0.0:
+		for i in range(1, 5):
+			draw_rect(Rect2(-10.0 - dash_direction * float(i) * 16.0, -18.0, 20.0, 36.0), Color(0.43, 0.73, 0.66, 0.25 / float(i)))
 	var top := 0.0 if crouched else -18.0
 	var height := CROUCH_HEIGHT if crouched else STAND_HEIGHT
 	draw_rect(Rect2(-10, top, 20, height), Color("#d5e3d9"))
