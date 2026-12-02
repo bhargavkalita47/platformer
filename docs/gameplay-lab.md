@@ -155,3 +155,7 @@ Camera-only presentation pass. Nonlinear horizontal velocity lead up to 220 px (
 ### Action camera tuning
 
 Playtest-selected default: camera intensity 0.50. All camera response curves and movement parameters remain unchanged.
+
+## Iteration 37 — optional eight-layer parallax background
+
+Add a screen-space parallax renderer behind the greybox. It reads the actual camera center and zoom, draws eight named PNGs from `res://parallax_background/`, repeats non-sky layers horizontally, uses overscan and clamped vertical motion, nearest filtering and a subdued contrast overlay. If any image is missing, the original grid remains. All collision geometry, movement and camera intensity 0.5 are unchanged. The assets are not in GitHub at implementation time; upload the eight originals (not preview.png) at the exact repository-root folder path. Image canvas alignment, seams and visual framing require verification with the actual assets. The export preset includes all resources.

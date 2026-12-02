@@ -1,6 +1,8 @@
 extends Node2D
 
 const PlayerScene = preload("res://scenes/lab/lab_player.tscn")
+const LabParallax = preload("res://scenes/lab/lab_parallax.gd")
+var parallax_ready: bool = false
 const WORLD_WIDTH = 31000
 const WORLD_TOP = -2850
 const WORLD_BOTTOM = 2350
@@ -57,8 +59,23 @@ func _ready() -> void:
 	player = PlayerScene.instantiate()
 	player.position = Vector2(100, FLOOR_Y - 18)
 	add_child(player)
+	_build_parallax()
 	_build_ui()
 	queue_redraw()
+
+func _build_parallax() -> void:
+	var backdrop := LabParallax.new()
+	var camera := player.get_node("Camera2D") as Camera2D
+	if not backdrop.configure(camera):
+		backdrop.free()
+		print("Lab parallax: waiting for all eight PNGs in res://parallax_background/")
+		return
+	var background_layer := CanvasLayer.new()
+	background_layer.name = "LabParallaxBackground"
+	background_layer.layer = -1
+	add_child(background_layer)
+	background_layer.add_child(backdrop)
+	parallax_ready = true
 
 func _build_world() -> void:
 	_platform(Rect2(0, 460, 780, 90))
@@ -338,6 +355,8 @@ func _world_label(value: String, at: Vector2) -> void:
 	add_child(label)
 
 func _draw() -> void:
+	if parallax_ready:
+		return
 	for x in range(0, WORLD_WIDTH, 40):
 		draw_line(Vector2(x, WORLD_TOP), Vector2(x, WORLD_BOTTOM), Color(0.35, 0.5, 0.55, 0.10))
 	for y in range(WORLD_TOP, WORLD_BOTTOM, 40):
@@ -352,7 +371,7 @@ func _build_ui() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var title := Label.new()
 	title.position = Vector2(18, 14)
-	title.text = "GAMEPLAY LAB / 36 — ACTION CAMERA"
+	title.text = "GAMEPLAY LAB / 37 — PARALLAX TEST"
 	title.add_theme_font_size_override("font_size", 20)
 	root.add_child(title)
 	var help := Label.new()
