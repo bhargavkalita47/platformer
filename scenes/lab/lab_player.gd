@@ -22,6 +22,8 @@ const WALL_KICK_LOCK: float = 0.14
 const WALL_CLIMB_TIME: float = 0.38
 const WALL_CLIMB_SPEED: float = 470.0
 const WALL_SLIDE_SPEED: float = 150.0
+const LEDGE_MAX_RISE: int = 48
+const LEDGE_FORWARD: float = 24.0
 const SLIDE_MIN_ENTRY: float = 100.0
 const SLIDE_STOP_SPEED: float = 30.0
 const CROUCH_SPEED: float = 95.0
@@ -173,6 +175,8 @@ func _physics_process(delta: float) -> void:
 	# Only a fresh press (or its one-use buffer) can jump. Holding never repeats.
 	var wants_jump := jump_pressed or buffer_left > 0.0
 	var can_wall_kick := not grounded and wall_lock_left <= 0.0 and wall_grace_left > 0.0 and last_wall_side != 0
+	if not wants_jump and not grounded and not crouched and wall_side != 0 and axis * wall_side > 0.0 and not down_held and (wall_state == "CLIMB" or velocity.y < 0.0):
+		_try_ledge_vault(wall_side)
 	if wants_jump and can_wall_kick:
 		_wall_kick()
 	elif wants_jump and (grounded or coyote_left > 0.0) and (not crouched or _can_stand()):
@@ -232,6 +236,36 @@ func _physics_process(delta: float) -> void:
 	if global_position.y > 740.0:
 		reset_player()
 	queue_redraw()
+
+func _try_ledge_vault(side: int) -> bool:
+	# A small, collision-checked step around an exposed top corner.
+	# Never teleport through an overhang, wall or ceiling.
+	var across := Vector2(float(side) * LEDGE_FORWARD, 0.0)
+	for rise in range(4, LEDGE_MAX_RISE + 1, 4):
+		var up := Vector2(0.0, -float(rise))
+		if test_move(global_transform, up):
+			return false
+		var raised := global_transform.translated(up)
+		if test_move(raised, across):
+			continue
+		var destination := raised.translated(across)
+		var floor_hit := KinematicCollision2D.new()
+		if not test_move(destination, Vector2(0.0, 8.0), floor_hit):
+			continue
+		if floor_hit.get_normal().dot(Vector2.UP) < cos(floor_max_angle):
+			continue
+		# Both legs of the movement are clear, and there is a top surface to land on.
+		global_position += up + across
+		velocity.x = float(side) * clampf(maxf(max_speed * 0.65, wall_approach_speed), 0.0, max_speed * BOOST_LIMIT_RATIO)
+		velocity.y = 60.0
+		wall_side = 0
+		last_wall_side = 0
+		wall_grace_left = 0.0
+		wall_approach_speed = 0.0
+		wall_state = "LEDGE VAULT"
+		hop_feedback = "LEDGE VAULT"
+		return true
+	return false
 
 func _can_stand() -> bool:
 	if not crouched:

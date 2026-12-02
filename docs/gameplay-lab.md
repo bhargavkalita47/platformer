@@ -55,3 +55,7 @@ Use the exact values selected in the playtest tuning panel as the new defaults: 
 ## Iteration 13 — stronger vertical wall kicks
 
 Keep all player-selected baseline settings unchanged. Wall jumps now use independent base vertical strength 950 (instead of 96% of the normal jump strength), with the same momentum scaling up to 20%. At default horizontal kick speeds 672–900 px/s, vertical launch strength is about 1092–1140 px/s. Ideal unobstructed apex gain is approximately 284–309 px versus 105–114 px previously. Horizontal kick speed, launch protection, automatic wall run, double jump and ground movement are unchanged. Added wall-jump tuning slider and scrollable tuning panel. Test alternate-wall traversal with G. Values are provisional pending playtest.
+
+## Iteration 14 — summit ledges and corner vaults
+
+The outward summit shelves of the shaft were solid overhangs, blocking vertical travel on the outer walls. Make just those two shelves one-way (pass from below, stand from above), keeping shaft walls and the slide tunnel solid. Add an automatic exposed-corner vault when airborne, moving toward a nearby wall and ascending/climbing, with no new button. Check a short upward sweep, a horizontal sweep and a valid landing surface before stepping around the corner; do not cross solid overhead geometry. The assist is bounded to 48 px of vertical correction and 24 px forward movement. Explicit jumps take priority. Existing movement defaults and wall kick strength remain unchanged.
