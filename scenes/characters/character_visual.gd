@@ -7,7 +7,7 @@ const CLIPS := {
 	"light_attack_chain": 8, "heavy_attack_chain": 8,
 	"guard": 2, "hurt_knockback": 3, "death": 2, "recover": 1
 }
-const DISPLAY_HEIGHT := 36.0
+const DISPLAY_HEIGHT := 54.0
 var actor
 var sprite: Sprite2D
 var clips: Dictionary = {}
