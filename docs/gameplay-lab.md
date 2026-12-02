@@ -71,3 +71,7 @@ A/D now drives a separate airborne steering model. Air acceleration 5200 px/s²,
 ## Iteration 17 — remove automatic ledge vault
 
 Remove the exposed-corner vault introduced in iteration 14, including its position correction and momentum injection. Players must physically clear the top of walls using normal wall runs, wall jumps and air steering. The removed summit shelves stay removed. All other movement mechanics and tuning defaults remain unchanged.
+
+## Iteration 18 — balanced wall traversal
+
+Reduce base wall kick strength from 950 to 760 while keeping the existing momentum multiplier. At default minimum and maximum horizontal kick speeds, the vertical launch is about 851–912 px/s (ideal unobstructed apex gain 172–198 px). Minimum horizontal kick speed is 90% of normal run speed (540), rather than 112% (672); higher incoming momentum is preserved up to the existing 900 cap. Reduce automatic wall-run duration from 0.38 to 0.30 s, use base climbing speed 320 and a momentum-scaled maximum of 464 (actual default maximum 450 at 900 approach speed), and accelerate toward the climb speed instead of instantly setting vertical velocity. Already-rising jumps are not slowed by the climb assist. Add wall-climb speed tuning slider. All user-selected ground, jump, air-strafe, slide and bunny-hop defaults remain unchanged; no automatic ledge vault. Provisional values for playtesting.

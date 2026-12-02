@@ -6,7 +6,8 @@ extends CharacterBody2D
 @export var air_acceleration: float = 5200.0
 @export var air_turn_acceleration: float = 9000.0
 @export var jump_speed: float = 600.0
-@export var wall_jump_speed: float = 950.0
+@export var wall_jump_speed: float = 760.0
+@export var wall_climb_speed: float = 320.0
 @export var jump_momentum_bonus: float = 0.20
 @export var air_jump_multiplier: float = 0.85
 @export var slide_friction: float = 850.0
@@ -23,8 +24,8 @@ const AIR_DRAG: float = 60.0
 const BOOST_PER_HOP: float = 85.0
 const WALL_GRACE: float = 0.09
 const WALL_KICK_LOCK: float = 0.14
-const WALL_CLIMB_TIME: float = 0.38
-const WALL_CLIMB_SPEED: float = 470.0
+const WALL_CLIMB_TIME: float = 0.30
+const WALL_CLIMB_ACCELERATION: float = 4200.0
 const WALL_SLIDE_SPEED: float = 150.0
 const SLIDE_MIN_ENTRY: float = 100.0
 const SLIDE_STOP_SPEED: float = 30.0
@@ -168,8 +169,10 @@ func _physics_process(delta: float) -> void:
 			if axis * wall_side > 0.0 and wall_climb_left > 0.0 and not Input.is_action_pressed("lab_down"):
 				wall_climb_left = maxf(0.0, wall_climb_left - delta)
 				velocity.x = wall_side * 90.0
-				var climb_speed := clampf(maxf(WALL_CLIMB_SPEED, wall_approach_speed * 0.85), WALL_CLIMB_SPEED, 690.0)
-				velocity.y = minf(velocity.y, -climb_speed)
+				var climb_speed := clampf(maxf(wall_climb_speed, wall_approach_speed * 0.50), wall_climb_speed, wall_climb_speed * 1.45)
+				# Build upward speed smoothly without braking an already rising jump.
+				if velocity.y > -climb_speed:
+					velocity.y = move_toward(velocity.y, -climb_speed, WALL_CLIMB_ACCELERATION * delta)
 				wall_state = "CLIMB"
 			elif velocity.y > 0.0 and not Input.is_action_pressed("lab_down"):
 				velocity.y = minf(velocity.y, WALL_SLIDE_SPEED)
@@ -340,7 +343,7 @@ func _jump_launch_speed(horizontal_speed: float) -> float:
 
 func _wall_kick() -> void:
 	var away := -float(last_wall_side)
-	var launch_speed := clampf(maxf(max_speed * 1.12, maxf(wall_approach_speed, absf(velocity.x))), max_speed, max_speed * BOOST_LIMIT_RATIO)
+	var launch_speed := clampf(maxf(max_speed * 0.90, maxf(wall_approach_speed, absf(velocity.x))), max_speed * 0.90, max_speed * BOOST_LIMIT_RATIO)
 	velocity.x = away * launch_speed
 	# Wall kicks have their own vertical strength, independent of ground jumps.
 	var momentum_ratio := clampf(launch_speed / (max_speed * BOOST_LIMIT_RATIO), 0.0, 1.0)
